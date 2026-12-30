@@ -12,6 +12,15 @@ import java.util.*;
 public class Play extends Activity {
  SharedPreferences prefs;
  Board board;
+ SoundPool effects;
+ int hop;
+ void jumpSound(boolean longer){
+  effects.play(hop,.73f,.73f,1,0,longer?1.36f:1f);
+ }
+ protected void onDestroy(){
+  if(effects!=null)effects.release();
+  super.onDestroy();
+ }
  MediaRecorder recorder;
  MediaPlayer player;
  File clip;
@@ -23,6 +32,10 @@ public class Play extends Activity {
   getWindow().setStatusBarColor(0xff163c41);
   getWindow().setNavigationBarColor(0xff163c41);
   clip=new File(getCacheDir(),"voice.m4a");clip.delete();
+  effects=new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
+    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+  hop=effects.load(this,getResources().getIdentifier("jump","raw",getPackageName()),1);
   board=new Board();setContentView(board);
   int mode=getIntent().getIntExtra("mode",0);
   if(mode==7){
@@ -291,11 +304,11 @@ public class Play extends Activity {
    }
    if(mode==1&&down){
     if(!jumping){
-     jumping=true;longJump=false;air=0;tapTime=e.getEventTime();
+     jumping=true;longJump=false;air=0;tapTime=e.getEventTime();jumpSound(false);
     }else if(!longJump&&Rules.canExtend(e.getEventTime()-tapTime)){
      // Keep the current height when transitioning into the longer arc.
      air=.59f*(1-(float)Math.sqrt(1-jump/128f));
-     longJump=true;
+     longJump=true;jumpSound(true);
     }
    }else if(mode==2&&flight==0&&wait==0){
     if(down&&Math.hypot(x-180,y-535)<60)aim=true;
