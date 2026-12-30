@@ -7,7 +7,7 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 - Menü için basılı tut. İsim değiştir seçeneği hamsterın adını değiştirir.
 - Okşamak için başını sıvazla. Hızlı çift dokunuş ürkütür.
 - Fındık serbestçe dolaşır ve üç saniyelik molalar verir. Küçük penceresi dışında dokunuşlar doğrudan açık uygulamaya gider. Önüne gelirse tek dokunuşla karşı kenara gönderebilirsin. Hızlı çift dokunuşta ürküp ince bir ses çıkarır.
-- Orman koşusunda engeller otomatik gelir. Tek dokunuş kısa, 310 ms içinde çift dokunuş uzun atlayıştır.
+- Orman koşusunda engeller otomatik gelir. Tavşanlar ve kuşlar arka planda hareket eder. Tek dokunuş kısa, 310 ms içinde çift dokunuş uzun atlayıştır.
 - Yemekten vazgeçersen bir dakika küser. Beş saniye okşayarak barışabilirsin. Bir saatte üç öğünden sonra dördüncü denemede 5 saniye dinlenir. Mide bulantısı toplam 30 saniyede geçer. Bulantı başladığı andan itibaren iki saat yemek yemez. Besle seçeneğinde “Ben tokum” yazısı sessizce görünür.
 - Son öğünden altı saat sonra acıkır. Uygulama çalışırken ekran açık ve kilitsiz olduğunda altı saatte bir hatırlatır. Ses için Türkçe metin okuma gerekir. Günlük ilk beslemeyle kilo alır ve haftada bir boyu biraz artar.
 - Orman koşusu ve penaltı patileri kirletir. Süngeri gezdirip Suya geç düğmesine bas. Duşla köpükleri akıttıktan sonra Havluyla kurula düğmesine bas. Kurulama bitince Banyoyu bitir düğmesine dokun. Süre sınırı yoktur. Meyve sepeti, hafıza ve ses taklidinde kirlenmez.

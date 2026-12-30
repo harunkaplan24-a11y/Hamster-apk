@@ -1,6 +1,10 @@
 package tr.findik;
 
 final class Rules {
+ static final long HUNGER_INTERVAL=6*3600000L;
+ static boolean hungry(long now,long fed,long fullUntil){
+  return now>=fullUntil&&now-fed>=HUNGER_INTERVAL;
+ }
  static final long RECOVERY=30000;
  static long fullUntil(long onset){return onset+2*3600000L;}
  static boolean isFull(long now,long until){return now<until;}

@@ -178,6 +178,28 @@ public class Play extends Activity {
     if(pairs*2==cards.size()){if(stage==3)end();else{stage++;deal();}}
    }
   }
+  Bitmap wildlife;
+  void animal(Canvas c,int frame,float x,float y,float d,boolean left){
+   int edge=wildlife.getWidth()/2,l=(frame%2)*edge,t=(frame/2)*edge;
+   c.save();c.translate(x,y);
+   if(left)c.scale(-1,1);
+   c.drawBitmap(wildlife,new Rect(l+2,t+3,l+edge-2,t+edge-6),new RectF(-d/2,-d/2,d/2,d/2),p);
+   c.restore();
+  }
+  void woodland(Canvas c){
+   if(wildlife==null)wildlife=load("wildlife");
+   float hop=time*1.8f,cycle=hop-(float)Math.floor(hop);
+   float f=Math.min(1,cycle/.77f);
+   float leap=4*f*(1-f);
+   float run=((float)Math.floor(hop)+f)*60;
+   animal(c,leap>.27f?1:0,405-run%655,422-24*leap,62,true);
+   for(int i=0;i<3;i++){
+    float t=time+i*.48f;
+    float x=(time*(80+i*12)+110+i*148)%615-100;
+    float y=194+i*33+13*(float)Math.sin(t*3.8)+10*(float)Math.sin(t);
+    animal(c,2+((int)(t*8)%2),x,y,43-i*4,false);
+   }
+  }
   void forest(Canvas c,int a){
    // Alternate mirrored tiles to avoid a visible join at the wrap point.
    Rect source=new Rect(3,0,a-4,scene.getHeight());
@@ -218,6 +240,7 @@ public class Play extends Activity {
    }else{
     String subtitle=hints[mode];
     if(mode==1){
+     woodland(c);
      int step=jumping?2:((int)(time*9))%4;
      pet(c,steps,step==3?1:step,63,470-jump,79);
      txt(c,"🪵",obstacle,499,high,cream);

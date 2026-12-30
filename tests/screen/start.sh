@@ -15,6 +15,9 @@ echo no | avdmanager create avd --force -n smoke -k "$image" -d pixel_4 -p "$AND
 if ! test -f "$ANDROID_AVD_HOME/smoke.ini"; then printf "avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n" "$ANDROID_AVD_HOME/smoke.avd" > "$ANDROID_AVD_HOME/smoke.ini"; fi
 ls -al "$ANDROID_AVD_HOME"
 emulator -list-avds
+config="$ANDROID_AVD_HOME/smoke.avd/config.ini"
+sed -i -E '/^(hw.lcd.width|hw.lcd.height|hw.lcd.density|skin.name|skin.path) *=/d' "$config"
+printf '\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nskin.name=720x1280\n' >> "$config"
 echo "Emulator starting"; emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 >out/emu.log 2>&1 &
 trap 'adb emu kill || true' EXIT
 timeout 80 adb wait-for-device || { tail -40 out/emu.log; exit 1; }
@@ -50,13 +53,19 @@ sleep 4
 adb shell settings get secure touch_exploration_enabled
 adb shell dumpsys accessibility | grep -Ei 'tr.findik|mServiceDetectsGestures|TouchExplorationEnabled' | head -20
 adb logcat -c
-adb shell input tap 190 230
+adb shell wm size
+screen_tap(){
+ adb emu event mouse "$1" "$2" 0 1
+ sleep .10
+ adb emu event mouse "$1" "$2" 0 0
+}
+screen_tap 190 230
 sleep 3.2
 adb exec-out screencap -p >out/button.png
-adb shell input tap 495 820
-sleep 3
+screen_tap 495 820
+sleep 3.7
 adb exec-out screencap -p >out/blank.png
-adb logcat -d -s Probe:I AndroidRuntime:E | tail -40
+adb logcat -d -s Probe:I AndroidRuntime:E TouchExplorer:V | tail -40
 adb logcat -d -s Probe:I | grep -q BUTTON_OK || { echo "Button did not receive tap"; exit 1; }
 python3 - <<'PY'
 from PIL import Image

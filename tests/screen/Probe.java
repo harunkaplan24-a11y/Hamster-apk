@@ -3,6 +3,10 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.widget.*;
 public class Probe extends Activity {
+ public boolean dispatchTouchEvent(android.view.MotionEvent e){
+  if(e.getAction()==0)android.util.Log.i("Probe","Test tap "+e.getX()+" "+e.getY());
+  return super.dispatchTouchEvent(e);
+ }
  public void onCreate(Bundle b){
   super.onCreate(b);
   FrameLayout root=new FrameLayout(this);

@@ -39,7 +39,7 @@ public class Pet extends Service {
  float size;
  int age(){return (int)Math.max(0,(now()-born)/DAY);}
  float growth(){return .71f+Math.min(16,age()/7)*.02f;}
- boolean hungry(){return now()>=fullUntil&&now()-fed>=6*HOUR;}
+ boolean hungry(){return Rules.hungry(now(),fed,fullUntil);}
  void fullReply(){
   hide();pauseWalk();replyUntil=now()+2600;
   wakeTick();
@@ -223,9 +223,9 @@ public class Pet extends Service {
    float f=(t-exit)/2400f;
    if(f>=1){stopSelf();return;}
    move(pos.x,origin-Math.round(f*(origin+pos.height+dp(60))));
-  }else if(getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked() && sheet==null && t>sulk &&  hungry() && t>=alert){
-   pauseWalk();move((w()-pos.width)/2,(height()-pos.height)/2);
-   knock=t+5000;alert=t+6*HOUR;data.edit().putLong("alert",alert).apply();
+  }else if(getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked() && sheet==null && !buddy.down && t>sulk && hungry() && t>=alert){
+   following=false;happy=fear=0;h.removeCallbacks(stepAside);pauseWalk();move((w()-pos.width)/2,(height()-pos.height)/2);
+   knock=t+5000;alert=t+Rules.HUNGER_INTERVAL;data.edit().putLong("alert",alert).apply();
    for(int d:new int[]{200,700,1200}) h.postDelayed(()->{if(!leaving && now()<knock && tone!=null)tone.startTone(ToneGenerator.TONE_PROP_BEEP,72);},d);
    h.postDelayed(()->{if(speak && !leaving && now()<knock)voice.speak("Ben acıktım!",TextToSpeech.QUEUE_FLUSH,null,"food");},1500);
   }
@@ -304,6 +304,7 @@ public class Pet extends Service {
   Bitmap baby=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("baby","drawable",getPackageName()));
   Bitmap steps=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("steps","drawable",getPackageName()));
   Bitmap frames=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("frames","drawable",getPackageName()));
+  Bitmap pleading=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("pleading","drawable",getPackageName()));
   Bitmap startled=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("startled","drawable",getPackageName()));
   float x,y,strokeX,strokeY;
   long stroked,lastStroke;
@@ -374,7 +375,10 @@ public class Pet extends Service {
    c.save();c.translate(0,-lift);
    
    if(walking&&left)c.scale(-1,1,62,90);
-   if(t<fear&&!leaving){
+   if(t<knock&&!leaving){
+    float reach=knock-t>3450?(float)Math.sin((knock-t)*Math.PI/500):0;
+    c.drawBitmap(pleading,null,new RectF(2,31+breath-3*reach*reach,122,151),p);
+   }else if(t<fear&&!leaving){
     c.translate((float)Math.sin(t*.065)*2,-3);
     c.drawBitmap(startled,null,new RectF(2,31,122,151),p);
     label(c,"!",102,30,26);
@@ -393,7 +397,7 @@ public class Pet extends Service {
     }else if(t<sick)label(c,"🤢 "+((sick-t+999)/1000)+" sn",62,25,16);
     else if(t<knock){
      p.setColor(0xfffff5db);c.drawRoundRect(2,1,122,28,13,13,p);label(c,"Ben acıktım!",62,20,15);
-     if(index==4){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xbaffffff);c.drawCircle(38,95,12+(t%500)/32f,p);p.setStyle(Paint.Style.FILL);}
+     if(knock-t>3450){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xbaffffff);c.drawCircle(96,94,12+(t%500)/32f,p);p.setStyle(Paint.Style.FILL);}
     }else if(joy){
      label(c,"💕",18,43-(t/45)%21,20);label(c,"💗",106,40-(t/60)%21,18);
     }

@@ -21,6 +21,10 @@ public class RulesTest {
    assert previous==target;
   }
   long onset=1700000000000L;
+  assert !Rules.hungry(onset+21599999L,onset,0);
+  assert Rules.hungry(onset+21600000L,onset,0);
+  assert !Rules.hungry(onset+21600000L,onset+1,0);
+  assert !Rules.hungry(onset+21600000L,onset,onset+21601000L);
   long until=Rules.fullUntil(onset);
   assert Rules.isFull(onset,until);
   assert Rules.isFull(onset+Rules.RECOVERY,until);
@@ -47,6 +51,6 @@ public class RulesTest {
     assert crashed==(kind==0);
    }
   }
-  System.out.println("Two-hour feeding lock, recovery, automatic obstacle, jumps, speed and movement tests passed");
+  System.out.println("Six-hour hunger, two-hour feeding lock, recovery, automatic obstacle, jumps, speed and movement tests passed");
  }
 }
