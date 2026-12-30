@@ -79,11 +79,14 @@ public class Play extends Activity {
   Paint p=new Paint(3);
   int ink=0xff163c41,cream=0xfffffaf0,mint=0xffa5f6d0;
   String[] titles={"Oyun bahçesi","Orman koşusu","Penaltı kupası","Meyve sepeti","Hafıza kartları","Ses taklidi","Banyo"};
-  String[] hints={"","Zıplamak için dokun","Topu kaleye doğru sürükleyip bırak","Sepeti parmağınla yönet","Aynı kartları bul","Sesin yalnızca bu turda kullanılır",""};
+  String[] hints={"","Tek dokunuş kısa • Çift dokunuş uzun","Topu kaleye doğru sürükleyip bırak","Sepeti parmağınla yönet","Aynı kartları bul","Sesin yalnızca bu turda kullanılır",""};
   String[] fruit={"🍎","🍓","🍋","🍇","🥝","🍒","🍑","🍉","🍊","🍐"};
   int mode,score,turn,stage,first,second,pairs,moves;
   boolean ended,aim,hit,started;
   long last;
+  long tapTime;
+  float air,scroll;
+  boolean jumping,longJump;
   float keeperPhase,time,wait,jump,velocity,obstacle,high,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
   float[] fx=new float[4],fy=new float[4];
   int[] type=new int[4];
@@ -98,6 +101,8 @@ public class Play extends Activity {
   }
   void start(int m){
    resetAudio();mode=m;keeperPhase=time=wait=jump=velocity=flight=0;started=ended=aim=hit=false;
+   jumping=longJump=false;air=scroll=0;tapTime=0;
+   if(m==1){started=true;dirty();}
    stage=turn=score=moves=0;message="";last=0;high=36;obstacle=390;basket=180;toolX=180;toolY=525;
    Arrays.fill(clean,false);
    for(int i=0;i<4;i++){drop(i);fy[i]=80-i*148;}
@@ -122,9 +127,14 @@ public class Play extends Activity {
    if(ended)return;
    if(mode==2)keeperPhase+=dt*Rules.keeperSpeed(score);
    time+=dt;wait=Math.max(0,wait-dt);
-   if(mode==1&&started){
-    velocity-=970*dt;jump=Math.max(0,jump+velocity*dt);if(jump==0)velocity=0;
-    obstacle-=dt*(155+turn*3);
+   if(mode==1){
+    if(jumping){
+     air+=dt;jump=Rules.leap(air,longJump);
+     if(jump<=0)jumping=false;
+    }
+    float travel=dt*Rules.speed(turn);
+    scroll=(scroll+travel)%1440;
+    obstacle-=travel;
     if(Rules.collision(obstacle,jump,high)){hit=true;end();return;}
     if(obstacle< -22){
      score++;
@@ -155,12 +165,24 @@ public class Play extends Activity {
     if(pairs*2==cards.size()){if(stage==3)end();else{stage++;deal();}}
    }
   }
+  void forest(Canvas c,int a){
+   // Alternate mirrored tiles to avoid a visible join at the wrap point.
+   Rect source=new Rect(3,0,a-4,scene.getHeight());
+   for(int k=0;k<3;k++){
+    float x=k*720-scroll;
+    if(x>360||x+720<0)continue;
+    c.save();c.translate(x,0);
+    if(k%2==1)c.scale(-1,1,360,360);
+    c.drawBitmap(scene,source,new RectF(0,0,721,720),p);
+    c.restore();
+   }
+  }
   protected void onDraw(Canvas c){
    long t=SystemClock.uptimeMillis();float dt=last==0?0:Math.min(.05f,(t-last)/1000f);last=t;
    c.scale(getWidth()/360f,getHeight()/720f);
    int a=scene.getWidth()/3,mid=a*(mode==6?2:mode==2?1:0)+a/2;
-   c.drawBitmap(scene,new Rect(mid-a/4,0,mid+a/4,scene.getHeight()),new RectF(0,0,360,720),p);
    update(dt);
+   if(mode==1)forest(c,a);else c.drawBitmap(scene,new Rect(mid-a/4,0,mid+a/4,scene.getHeight()),new RectF(0,0,360,720),p);
    if(mode==4)c.drawColor(0x88412665);
    if(mode==5)c.drawColor(0x99622549);
    box(c,12,34,336,61,0xf2163c41);
@@ -183,9 +205,9 @@ public class Play extends Activity {
    }else{
     String subtitle=hints[mode];
     if(mode==1){
-     int step=((int)(time*9))%4;
+     int step=jumping?2:((int)(time*9))%4;
      pet(c,steps,step==3?1:step,63,470-jump,79);
-     txt(c,high>44?"🌵":"🪵",obstacle,499,high,cream);
+     txt(c,"🪵",obstacle,499,high,cream);
      info(c,"Engel  "+(turn+1)+"/30     •     Puan  "+score);
 
     }else if(mode==2){
@@ -268,8 +290,13 @@ public class Play extends Activity {
     return true;
    }
    if(mode==1&&down){
-    if(!started){started=true;dirty();}
-    if(jump==0)velocity=443;
+    if(!jumping){
+     jumping=true;longJump=false;air=0;tapTime=e.getEventTime();
+    }else if(!longJump&&Rules.canExtend(e.getEventTime()-tapTime)){
+     // Keep the current height when transitioning into the longer arc.
+     air=.59f*(1-(float)Math.sqrt(1-jump/128f));
+     longJump=true;
+    }
    }else if(mode==2&&flight==0&&wait==0){
     if(down&&Math.hypot(x-180,y-535)<60)aim=true;
     if(aim){

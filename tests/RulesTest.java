@@ -20,6 +20,26 @@ public class RulesTest {
    }
    assert previous==target;
   }
-  System.out.println("Collision, speed and movement tests passed");
+  assert Rules.resting(0,Rules.RECOVERY);
+  assert !Rules.resting(5000,Rules.RECOVERY);
+  assert Rules.RECOVERY==30000;
+  assert Rules.canExtend(250)&&!Rules.canExtend(320);
+  assert Rules.leap(.41f,false)==71;
+  assert Rules.leap(.59f,true)==128;
+  assert Rules.leap(.85f,false)==0 && Rules.leap(.85f,true)>0;
+  assert Rules.leap(1.2f,true)==0;
+  for(int fps:new int[]{30,60,90,120}){
+   for(int kind=0;kind<3;kind++){
+    boolean crashed=false;
+    for(int i=0;i<fps*3;i++){
+     float t=i/(float)fps;
+     float x=390-Rules.speed(0)*t;
+     float height=kind==0?0:Rules.leap(t-327f/155+(kind==1?.41f:.59f),kind==2);
+     if(Rules.collision(x,height,36))crashed=true;
+    }
+    assert crashed==(kind==0);
+   }
+  }
+  System.out.println("Recovery, automatic obstacle, jumps, speed and movement tests passed");
  }
 }

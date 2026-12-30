@@ -20,7 +20,7 @@ public class Main extends Activity {
   int size=(int)(150*getResources().getDisplayMetrics().density);
   box.addView(image,size,size);
   TextView info=new TextView(this);
-  info.setText("Merhaba, ben "+getSharedPreferences("pet",0).getString("name","Fındık")+"!\n\nBeni okşa ya da menüm için basılı tut. Önce bana, sonra yürümemi istediğin yere dokun.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
+  info.setText("Merhaba, ben "+getSharedPreferences("pet",0).getString("name","Fındık")+"!\n\nBeni okşa ya da menüm için basılı tut. Dokunduğun yere yürürüm. Takip açıkken dokunuşları ben alırım. Diğer uygulamaları kullanmak için bana bir kez dokun. Yeniden dokunursan takibe dönerim.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
   info.setTextSize(18); info.setGravity(17); info.setTextColor(0xff533228);
   box.addView(info);
   start=new Button(this);
