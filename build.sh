@@ -8,7 +8,7 @@ fi
 mkdir -p out/classes out/dex
 aapt2 compile --dir res -o out/res.zip
 aapt2 link -I "$jar" --manifest AndroidManifest.xml -o out/base.apk out/res.zip
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$jar" -d out/classes *.java
+javac -encoding UTF-8 -source 8 -target 8 -classpath "$jar" -d out/classes *.java
 d8 --min-api 26 --lib "$jar" --output out/dex out/classes/tr/findik/*.class
 (cd out/dex && zip ../base.apk classes.dex)
 zipalign -f 4 out/base.apk out/aligned.apk
