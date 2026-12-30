@@ -2,6 +2,7 @@ package tr.findik;
 import android.accessibilityservice.*;
 import android.content.Intent;
 import android.os.Build;
+import android.graphics.Rect;
 import android.view.*;
 import android.view.accessibility.*;
 
@@ -29,7 +30,7 @@ public final class Follow extends AccessibilityService {
  public boolean onUnbind(Intent i){live=null;stopFollowing();return super.onUnbind(i);}
  public void onDestroy(){live=null;stopFollowing();super.onDestroy();}
  public void onAccessibilityEvent(AccessibilityEvent e){
-  // Only use the event type. Never read the source, package or text.
+  // Event content and text are never used.
   if(session!=null && e.getEventType()!=AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)session.cancelTarget();
  }
  public void onInterrupt(){if(session!=null)session.cancelTarget();}
@@ -37,6 +38,28 @@ public final class Follow extends AccessibilityService {
   private final Follow service;
   private TouchInteractionController controller;
   private final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+  // Inspect only screen geometry and available actions. No text or view IDs.
+  boolean blankAt(int x,int y){
+   try{
+    AccessibilityNodeInfo root=service.getRootInActiveWindow(0);
+    if(root==null)return false;
+    Rect area=new Rect();root.getBoundsInScreen(area);
+    if(!area.contains(x,y))return false;
+    return !control(root,x,y,0,new int[]{120});
+   }catch(RuntimeException unavailable){return false;}
+  }
+  boolean control(AccessibilityNodeInfo node,int x,int y,int depth,int[] budget){
+   if(depth>18||--budget[0]<0)return true;
+   Rect bounds=new Rect();node.getBoundsInScreen(bounds);
+   if(!bounds.contains(x,y))return false;
+   if(node.isClickable()||node.isLongClickable()||node.isEditable()
+      ||node.isCheckable()||node.isContextClickable())return true;
+   for(int i=0;i<node.getChildCount();i++){
+    AccessibilityNodeInfo child=node.getChild(i,0);
+    if(child!=null&&control(child,x,y,depth+1,budget))return true;
+   }
+   return false;
+  }
   float x,y;
   boolean pending;
   final Runnable dispatch=()->{
@@ -79,7 +102,9 @@ public final class Follow extends AccessibilityService {
    cancelTarget();
    Pet pet=Pet.live;
    if(pet!=null&&pet.readyToFollow()){
-    x=event.getRawX();y=event.getRawY();pending=true;
+    float sx=event.getRawX(),sy=event.getRawY();
+    if(!blankAt((int)sx,(int)sy))return;
+    x=sx;y=sy;pending=true;
     timer.postDelayed(dispatch,550);
    }
   }

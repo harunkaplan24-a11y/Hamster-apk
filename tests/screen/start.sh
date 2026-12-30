@@ -59,6 +59,7 @@ screen_tap(){
  sleep .10
  adb emu event mouse "$1" "$2" 0 0
 }
+adb exec-out screencap -p >out/before.png
 screen_tap 190 230
 sleep 3.2
 adb exec-out screencap -p >out/button.png
@@ -69,12 +70,13 @@ adb logcat -d -s Probe:I AndroidRuntime:E TouchExplorer:V | tail -40
 adb logcat -d -s Probe:I | grep -q BUTTON_OK || { echo "Button did not receive tap"; exit 1; }
 python3 - <<'PY'
 from PIL import Image
+results=[]
 for f,x,y in [('button',190,230),('blank',495,820)]:
  im=Image.open('out/'+f+'.png').convert("RGB")
  points=[(i,j) for j in range(50,1200,3) for i in range(0,720,3) if im.getpixel((i,j))[0]>165 and im.getpixel((i,j))[1]>78 and im.getpixel((i,j))[2]<159]
  assert len(points)>50,len(points)
  a,b=[sum(z)/len(z) for z in zip(*points)]
  print(f,"hamster",a,b,"target",x,y)
- if f=="button": assert abs(a-x)>65 or abs(b-y)>80
- else: assert abs(a-x)<65 and abs(b-y)<80
+ results.append(abs(a-x)<65 and abs(b-y)<80)
+assert results==[False,True],results
 PY

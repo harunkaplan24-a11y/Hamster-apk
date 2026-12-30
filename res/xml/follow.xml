@@ -3,6 +3,6 @@
  android:accessibilityEventTypes="typeTouchInteractionStart|typeViewClicked|typeViewLongClicked|typeViewFocused|typeViewSelected|typeViewScrolled|typeWindowStateChanged|typeViewTextSelectionChanged|typeContextClicked"
  android:accessibilityFeedbackType="feedbackGeneric"
  android:canRequestTouchExplorationMode="true"
- android:canRetrieveWindowContent="false"
+ android:canRetrieveWindowContent="true"
  android:canPerformGestures="false"
  android:isAccessibilityTool="false"/>

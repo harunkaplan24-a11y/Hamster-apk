@@ -27,7 +27,7 @@ public class Main extends Activity {
    follow=new Button(this);follow.setAllCaps(false);
    follow.setOnClickListener(v->new AlertDialog.Builder(this)
      .setTitle("Fındık Takip")
-     .setMessage("Bu isteğe bağlı erişilebilirlik hizmeti, Fındık açıkken diğer uygulamalardaki dokunuşların başlangıç konumunu ve Android’in bildirdiği işlem türünü alır. Dokunuşun açık uygulamaya iletilir. Android tıklama, kaydırma veya pencere değişimi bildirirse Fındık oraya yürümez. Ekran içeriği okunmaz, dokunma geçmişi kaydedilmez veya paylaşılmaz.\n\nKabul ediyorsan erişilebilirlik ayarlarında Fındık Takip hizmetini açıp geri dön. İstediğin zaman aynı yerden kapatabilirsin.")
+     .setMessage("Bu isteğe bağlı erişilebilirlik hizmeti, Fındık açıkken diğer uygulamalardaki dokunuşların başlangıç konumunu ve Android’in bildirdiği işlem türünü alır. Dokunuşun açık uygulamaya iletilir. Android tıklama, kaydırma veya pencere değişimi bildirirse Fındık oraya yürümez. Android pencere içeriğine erişim verir. Fındık bu erişimi yalnızca dokunduğun yerdeki öğelerin sınırlarını ve etkileşim özelliklerini kontrol etmek için kullanır. Yazılar okunmaz. Dokunma geçmişi tutulmaz ve paylaşılmaz.\n\nKabul ediyorsan erişilebilirlik ayarlarında Fındık Takip hizmetini açıp geri dön. İstediğin zaman aynı yerden kapatabilirsin.")
      .setNegativeButton("Vazgeç",null)
      .setPositiveButton("Kabul et ve ayarları aç",(dialog,which)->{
       try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
