@@ -52,6 +52,7 @@ adb shell settings put secure accessibility_enabled 1
 sleep 4
 adb shell settings get secure touch_exploration_enabled
 adb shell dumpsys accessibility | grep -Ei 'tr.findik|mServiceDetectsGestures|TouchExplorationEnabled' | head -20
+adb shell setprop log.tag.PetTest VERBOSE
 adb logcat -c
 adb shell wm size
 screen_tap(){
@@ -66,7 +67,7 @@ adb exec-out screencap -p >out/button.png
 screen_tap 495 820
 sleep 3.7
 adb exec-out screencap -p >out/blank.png
-adb logcat -d -s Probe:I AndroidRuntime:E TouchExplorer:V | tail -40
+adb logcat -d -s Probe:I AndroidRuntime:E TouchExplorer:V PetTest:V | tail -40
 adb logcat -d -s Probe:I | grep -q BUTTON_OK || { echo "Button did not receive tap"; exit 1; }
 python3 - <<'PY'
 from PIL import Image

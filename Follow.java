@@ -8,6 +8,9 @@ import android.view.accessibility.*;
 
 public final class Follow extends AccessibilityService {
  static Follow live;
+ static void trace(String s){
+  if(android.util.Log.isLoggable("PetTest",android.util.Log.VERBOSE))android.util.Log.v("PetTest",s);
+ }
  private Session session;
  protected void onServiceConnected(){
   live=this;
@@ -31,7 +34,10 @@ public final class Follow extends AccessibilityService {
  public void onDestroy(){live=null;stopFollowing();super.onDestroy();}
  public void onAccessibilityEvent(AccessibilityEvent e){
   // Event content and text are never used.
-  if(session!=null && e.getEventType()!=AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)session.cancelTarget();
+  if(session!=null && e.getEventType()!=AccessibilityEvent.TYPE_TOUCH_INTERACTION_START){
+   trace("Interaction cancelled by UI event");
+   session.cancelTarget();
+  }
  }
  public void onInterrupt(){if(session!=null)session.cancelTarget();}
  private static final class Session implements TouchInteractionController.Callback {
@@ -42,18 +48,20 @@ public final class Follow extends AccessibilityService {
   boolean blankAt(int x,int y){
    try{
     AccessibilityNodeInfo root=service.getRootInActiveWindow(0);
-    if(root==null)return false;
+    if(root==null){trace("No active window");return false;}
     Rect area=new Rect();root.getBoundsInScreen(area);
-    if(!area.contains(x,y))return false;
+    if(!area.contains(x,y)){trace("Outside active window");return false;}
     return !control(root,x,y,0,new int[]{120});
-   }catch(RuntimeException unavailable){return false;}
+   }catch(RuntimeException unavailable){trace("Window unavailable");return false;}
   }
   boolean control(AccessibilityNodeInfo node,int x,int y,int depth,int[] budget){
    if(depth>18||--budget[0]<0)return true;
    Rect bounds=new Rect();node.getBoundsInScreen(bounds);
    if(!bounds.contains(x,y))return false;
-   if(node.isClickable()||node.isLongClickable()||node.isEditable()
-      ||node.isCheckable()||node.isContextClickable())return true;
+   boolean container=node.getChildCount()>0 && bounds.width()>=service.getResources().getDisplayMetrics().widthPixels*.90f
+     && bounds.height()>=service.getResources().getDisplayMetrics().heightPixels*.75f;
+   if(!container&&(node.isClickable()||node.isLongClickable()||node.isEditable()
+      ||node.isCheckable()||node.isContextClickable())){trace("Control detected");return true;}
    for(int i=0;i<node.getChildCount();i++){
     AccessibilityNodeInfo child=node.getChild(i,0);
     if(child!=null&&control(child,x,y,depth+1,budget))return true;
@@ -64,7 +72,9 @@ public final class Follow extends AccessibilityService {
   boolean pending;
   final Runnable dispatch=()->{
    Pet pet=Pet.live;
-   if(pending&&pet!=null&&pet.readyToFollow())pet.walkTo(x,y);
+   if(pending&&pet!=null&&pet.readyToFollow()&&blankAt((int)x,(int)y)){
+    trace("Blank area accepted");pet.walkTo(x,y);
+   }
    cancelTarget();
   };
   void cancelTarget(){
@@ -75,7 +85,7 @@ public final class Follow extends AccessibilityService {
    controller=service.getTouchInteractionController(Display.DEFAULT_DISPLAY);
 
    AccessibilityServiceInfo info=service.getServiceInfo();
-   info.flags|=AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
+   info.flags|=AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE|AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
    service.setServiceInfo(info);
    controller.registerCallback(null,this);
   }
@@ -84,7 +94,7 @@ public final class Follow extends AccessibilityService {
    try{
     AccessibilityServiceInfo info=service.getServiceInfo();
     if(info!=null){
-     info.flags&=~AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
+     info.flags&=~(AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE|AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS);
      service.setServiceInfo(info);
     }
    }catch(RuntimeException ignored){}
@@ -103,7 +113,7 @@ public final class Follow extends AccessibilityService {
    Pet pet=Pet.live;
    if(pet!=null&&pet.readyToFollow()){
     float sx=event.getRawX(),sy=event.getRawY();
-    if(!blankAt((int)sx,(int)sy))return;
+    trace("Gesture delegated");
     x=sx;y=sy;pending=true;
     timer.postDelayed(dispatch,550);
    }
