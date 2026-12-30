@@ -60,5 +60,6 @@ for f,x,y in [('button',190,230),('blank',495,820)]:
  assert len(points)>50,len(points)
  a,b=[sum(z)/len(z) for z in zip(*points)]
  print(f,"hamster",a,b,"target",x,y)
- assert abs(a-x)<65 and abs(b-y)<80
+ if f=="button": assert abs(a-x)>65 or abs(b-y)>80
+ else: assert abs(a-x)<65 and abs(b-y)<80
 PY

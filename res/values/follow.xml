@@ -1,4 +1,4 @@
 <resources>
  <bool name="follow_supported">false</bool>
- <string name="follow_note">Fındık açıkken, diğer uygulamalardaki dokunuşların başlangıç konumunu yalnızca o noktaya yürümek için kullanır. Dokunma hareketi Android tarafından açık uygulamaya iletilir. Ekran içeriği okunmaz. Dokunuş geçmişi tutulmaz ve paylaşılmaz. İstediğin zaman hizmeti kapatabilirsin.</string>
+ <string name="follow_note">Fındık açıkken, boş alana yürümek için dokunuşun başlangıç konumunu ve Android’in bildirdiği etkileşim türünü kullanır. Düğme ve simge tıklamalarında hedefi iptal eder. Dokunma hareketi Android tarafından açık uygulamaya iletilir. Ekran içeriği okunmaz. Dokunuş geçmişi tutulmaz ve paylaşılmaz. İstediğin zaman hizmeti kapatabilirsin.</string>
 </resources>

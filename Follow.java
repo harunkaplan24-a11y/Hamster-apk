@@ -28,11 +28,25 @@ public final class Follow extends AccessibilityService {
  }
  public boolean onUnbind(Intent i){live=null;stopFollowing();return super.onUnbind(i);}
  public void onDestroy(){live=null;stopFollowing();super.onDestroy();}
- public void onAccessibilityEvent(AccessibilityEvent e){}
- public void onInterrupt(){}
+ public void onAccessibilityEvent(AccessibilityEvent e){
+  // Only use the event type. Never read the source, package or text.
+  if(session!=null && e.getEventType()!=AccessibilityEvent.TYPE_TOUCH_INTERACTION_START)session.cancelTarget();
+ }
+ public void onInterrupt(){if(session!=null)session.cancelTarget();}
  private static final class Session implements TouchInteractionController.Callback {
   private final Follow service;
   private TouchInteractionController controller;
+  private final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+  float x,y;
+  boolean pending;
+  final Runnable dispatch=()->{
+   Pet pet=Pet.live;
+   if(pending&&pet!=null&&pet.readyToFollow())pet.walkTo(x,y);
+   cancelTarget();
+  };
+  void cancelTarget(){
+   timer.removeCallbacks(dispatch);pending=false;x=y=0;
+  }
   Session(Follow s){service=s;}
   void start(){
    controller=service.getTouchInteractionController(Display.DEFAULT_DISPLAY);
@@ -43,6 +57,7 @@ public final class Follow extends AccessibilityService {
    controller.registerCallback(null,this);
   }
   void close(){
+   cancelTarget();
    try{
     AccessibilityServiceInfo info=service.getServiceInfo();
     if(info!=null){
@@ -52,12 +67,21 @@ public final class Follow extends AccessibilityService {
    }catch(RuntimeException ignored){}
    try{if(controller!=null)controller.unregisterCallback(this);}catch(RuntimeException ignored){}
   }
-  public void onStateChanged(int state){}
+  public void onStateChanged(int state){
+   if(state==TouchInteractionController.STATE_CLEAR&&pending){
+    timer.removeCallbacks(dispatch);
+    timer.postDelayed(dispatch,275);
+   }
+  }
   public void onMotionEvent(MotionEvent event){
    if(event.getActionMasked()!=MotionEvent.ACTION_DOWN||service.session!=this)return;
    try{controller.requestDelegating();}catch(RuntimeException e){service.stopFollowing();return;}
+   cancelTarget();
    Pet pet=Pet.live;
-   if(pet!=null&&pet.readyToFollow())pet.walkTo(event.getRawX(),event.getRawY());
+   if(pet!=null&&pet.readyToFollow()){
+    x=event.getRawX();y=event.getRawY();pending=true;
+    timer.postDelayed(dispatch,550);
+   }
   }
  }
 }

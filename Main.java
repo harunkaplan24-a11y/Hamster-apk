@@ -20,14 +20,14 @@ public class Main extends Activity {
   int size=(int)(150*getResources().getDisplayMetrics().density);
   box.addView(image,size,size);
   TextView info=new TextView(this);
-  info.setText("Merhaba, ben "+getSharedPreferences("pet",0).getString("name","Fındık")+"!\n\nBeni okşa ya da menüm için basılı tut. Takip iznini açarsan sen telefonunu kullanırken dokunduğun yere yürürüm. Önüne gelirsem bana bir kez dokun, kenara geçeyim.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
+  info.setText("Merhaba, ben "+getSharedPreferences("pet",0).getString("name","Fındık")+"!\n\nBeni okşa ya da menüm için basılı tut. Takip iznini açarsan boş bir yere dokunduğunda oraya yürürüm. Önüne gelirsem bana bir kez dokun, kenara geçeyim.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
   info.setTextSize(18); info.setGravity(17); info.setTextColor(0xff533228);
   box.addView(info);
   if(Build.VERSION.SDK_INT>=33){
    follow=new Button(this);follow.setAllCaps(false);
    follow.setOnClickListener(v->new AlertDialog.Builder(this)
      .setTitle("Fındık Takip")
-     .setMessage("Bu isteğe bağlı erişilebilirlik hizmeti, Fındık açıkken diğer uygulamalardaki dokunuşlarının başlangıç konumunu alır. Fındık o noktaya yürürken hareket açık uygulamaya iletilir. Ekran içeriği okunmaz, dokunma geçmişi kaydedilmez veya paylaşılmaz.\n\nKabul ediyorsan erişilebilirlik ayarlarında Fındık Takip hizmetini açıp geri dön. İstediğin zaman aynı yerden kapatabilirsin.")
+     .setMessage("Bu isteğe bağlı erişilebilirlik hizmeti, Fındık açıkken diğer uygulamalardaki dokunuşların başlangıç konumunu ve Android’in bildirdiği işlem türünü alır. Dokunuşun açık uygulamaya iletilir. Android tıklama, kaydırma veya pencere değişimi bildirirse Fındık oraya yürümez. Ekran içeriği okunmaz, dokunma geçmişi kaydedilmez veya paylaşılmaz.\n\nKabul ediyorsan erişilebilirlik ayarlarında Fındık Takip hizmetini açıp geri dön. İstediğin zaman aynı yerden kapatabilirsin.")
      .setNegativeButton("Vazgeç",null)
      .setPositiveButton("Kabul et ve ayarları aç",(dialog,which)->{
       try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
