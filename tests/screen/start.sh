@@ -1,4 +1,4 @@
-set -eu
+set -eux
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p out/probe
@@ -7,16 +7,17 @@ d8 --min-api 26 --lib "$jar" --output out/probe out/probe/tr/probe/*.class
 aapt2 link -I "$jar" --manifest tests/screen/AndroidManifest.xml -o out/probe.apk
 (cd out/probe && zip ../probe.apk classes.dex)
 apksigner sign --ks out/test.jks --ks-pass pass:android out/probe.apk
-image='system-images;android-34;google_apis;x86_64'
-sdkmanager "$image" "emulator" >out/sdk.log || { tail out/sdk.log; exit 1; }
+image='system-images;android-34;default;x86_64'
+timeout 170 sdkmanager "$image" >out/sdk.log || { tail out/sdk.log; exit 1; }
 echo no | avdmanager create avd --force -n smoke -k "$image" -d pixel_4
-emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 >out/emu.log 2>&1 &
+echo "Emulator starting"; emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 >out/emu.log 2>&1 &
 trap 'adb emu kill || true' EXIT
 timeout 80 adb wait-for-device || { tail -40 out/emu.log; exit 1; }
 for i in {1..75}; do
  if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
  sleep 2
 done
+adb shell getprop sys.boot_completed | grep -q 1 || { tail -30 out/emu.log; exit 1; }
 adb shell wm size 720x1280
 adb shell wm density 320
 adb shell input keyevent 82
@@ -25,7 +26,7 @@ adb install out/probe.apk
 adb shell appops set tr.findik SYSTEM_ALERT_WINDOW allow
 adb shell am start -W -n tr.findik/.Main
 sleep 2
-adb shell uiautomator dump /sdcard/main.xml
+timeout 15 adb shell uiautomator dump /sdcard/main.xml
 adb exec-out cat /sdcard/main.xml >out/main.xml
 python3 - <<'PY'
 import re,subprocess,xml.etree.ElementTree as e

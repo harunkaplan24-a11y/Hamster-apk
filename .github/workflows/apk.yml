@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
       - run: bash build.sh
       - name: Android 14 touch and overlay test
-        timeout-minutes: 9
+        timeout-minutes: 7
         run: |
           sudo setfacl -m u:$(whoami):rw /dev/kvm || sudo chown "$(whoami)" /dev/kvm
           python3 -m pip install --quiet Pillow

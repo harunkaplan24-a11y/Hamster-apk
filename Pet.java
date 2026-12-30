@@ -84,7 +84,7 @@ public class Pet extends Service {
  void petting(){
   happy=now()+1700;knock=0;
   if(now()-lastGiggle>1900&&now()>=sick&&now()>=eat){
-   sounds.play(giggle,.46f,.46f,1,0,1.43f+(float)Math.random()*.08f);lastGiggle=now();
+   sounds.play(giggle,.46f,.46f,1,0,1.53f+(float)Math.random()*.08f);lastGiggle=now();
   }
  }
  String name(){return data.getString("name","Fındık");}
