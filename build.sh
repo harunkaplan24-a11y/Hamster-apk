@@ -1,4 +1,6 @@
 set -eu
+javac -d out/test Rules.java tests/RulesTest.java
+java -ea -cp out/test tr.findik.RulesTest
 sdk="${ANDROID_HOME:?}"
 export PATH="$sdk/build-tools/35.0.0:$PATH"
 jar="$sdk/platforms/android-35/android.jar"

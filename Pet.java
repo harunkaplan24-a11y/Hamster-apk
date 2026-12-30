@@ -80,7 +80,7 @@ public class Pet extends Service {
  void petting(){
   happy=now()+1700;knock=0;
   if(now()-lastGiggle>1900&&now()>=sick&&now()>=eat){
-   sounds.play(giggle,.46f,.46f,1,0,.95f+(float)Math.random()*.11f);lastGiggle=now();
+   sounds.play(giggle,.46f,.46f,1,0,1.10f+(float)Math.random()*.07f);lastGiggle=now();
   }
  }
  String name(){return data.getString("name","Fındık");}
@@ -141,7 +141,7 @@ public class Pet extends Service {
   if(leaving)return;
   hide();pauseWalk();leaving=true;origin=pos.y;exit=now();
   if(voice!=null)voice.stop();
-  h.removeCallbacks(tick);h.post(tick);
+  wakeTick();
  }
  View pad;
  long fear,lastTap;
@@ -158,21 +158,22 @@ public class Pet extends Service {
    protected void onDraw(Canvas c){
     Paint p=new Paint(3);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(15));
     p.setColor(0xdd163c41);c.drawRoundRect(w()/2f-dp(130),dp(44),w()/2f+dp(130),dp(85),dp(20),dp(20),p);
-    p.setColor(-1);c.drawText("Nereye geleyim? Dokun veya sürükle",w()/2f,dp(70),p);
+    p.setColor(-1);c.drawText("Geleceğim yere dokun",w()/2f,dp(70),p);
    }
    public boolean onTouchEvent(MotionEvent e){
     int action=e.getActionMasked();
-    if(action==3){closePad();return true;}
+    if(action!=MotionEvent.ACTION_DOWN)return true;
     if(action==0 && Math.abs(e.getRawX()-pos.x-pos.width/2)<pos.width/2 &&
        Math.abs(e.getRawY()-pos.y-pos.height/2)<pos.height/2){
      if(now()-lastTap<420)scare();
      closePad();return true;
     }
-    targetX=(int)e.getRawX()-pos.width/2;
-    targetY=(int)e.getRawY()-(int)(pos.height*.6);
-    following=true;happy=knock=0;
-    h.removeCallbacks(expire);
-    if(action==1)closePad();else h.postDelayed(expire,6000);
+    int[] origin=new int[2];
+    buddy.getLocationOnScreen(origin);
+    targetX=pos.x+Math.round(e.getRawX()-origin[0]-pos.width*.5f);
+    targetY=pos.y+Math.round(e.getRawY()-origin[1]-pos.height*.6f);
+    closePad();following=true;happy=knock=fear=0;
+    wakeTick();
     return true;
    }
   };
@@ -183,37 +184,33 @@ public class Pet extends Service {
   fear=now()+2200;happy=knock=0;following=false;pauseWalk();
   buddy.performHapticFeedback(0);
  }
- void follow(long t){
-  int dx=Math.max(0,Math.min(w()-pos.width,targetX))-pos.x;
-  int dy=Math.max(dp(24),Math.min(height()-pos.height-dp(38),targetY))-pos.y;
-  float dist=(float)Math.hypot(dx,dy);
-  if(dist<dp(9)){move(targetX,targetY);following=pad!=null;pauseWalk();return;}
-  if(!walking)walkStart=t;
-  walking=true;left=dx<0;
-  direction=Math.abs(dy)<Math.abs(dx)*.55?0:dy<0?3:Math.abs(dx)<dy*.4?2:1;
-  move(pos.x+Math.round(dx*dp(8)/dist),pos.y+Math.round(dy*dp(8)/dist));
- }
- boolean walking, left;
+ boolean walking,left;
  long nextWalk,walkStart,duration;
  int x0,y0,x1,y1,direction;
  void pauseWalk(){
-  walking=false;nextWalk=now()+3000;
+  walking=false;nextWalk=SystemClock.uptimeMillis()+3000;
  }
- void roam(long t){
+ void roam(){
+  long t=SystemClock.uptimeMillis();
   if(!walking){
-   if(t<nextWalk)return;
+   if(!following&&t<nextWalk)return;
    x0=pos.x;y0=pos.y;
-   x1=(int)(Math.random()*Math.max(0,w()-pos.width));
-   y1=dp(24)+(int)(Math.random()*Math.max(0,height()-pos.height-dp(62)));
+   int maxX=Math.max(0,w()-pos.width),minY=dp(24),maxY=Math.max(minY,height()-pos.height-dp(38));
+   x1=following?Math.max(0,Math.min(maxX,targetX)):(int)(Math.random()*maxX);
+   y1=following?Math.max(minY,Math.min(maxY,targetY)):minY+(int)(Math.random()*(maxY-minY));
    int dx=x1-x0,dy=y1-y0;
    double distance=Math.hypot(dx,dy);
-   if(distance<dp(40)){nextWalk=t+500;return;}
+   if(!following&&distance<dp(40)){nextWalk=t+50;return;}
+   if(distance<1){following=false;pauseWalk();return;}
    direction=Math.abs(dy)<Math.abs(dx)*.55?0:dy<0?3:Math.abs(dx)<dy*.4?2:1;
-   left=dx<0;walkStart=t;duration=(long)(distance*1000/dp(85));walking=true;
+   left=dx<0;walkStart=t;duration=Math.max(1,Math.round(distance*1000/dp(following?145:85)));walking=true;
   }
   float f=Math.min(1f,(t-walkStart)/(float)duration);
-  move(Math.round(x0+f*(x1-x0)),Math.round(y0+f*(y1-y0)));
-  if(f>=1){walking=false;nextWalk=t+3000;}
+  move(Rules.coordinate(x0,x1,f),Rules.coordinate(y0,y1,f));
+  if(f>=1){following=false;pauseWalk();}
+ }
+ void wakeTick(){
+  buddy.removeCallbacks(tick);h.removeCallbacks(tick);h.post(tick);
  }
  Runnable tick=new Runnable(){ public void run(){
   if(!Settings.canDrawOverlays(Pet.this)){stopSelf();return;}
@@ -235,12 +232,14 @@ public class Pet extends Service {
   if(!leaving){
    if(t<fear||buddy.down||sheet!=null||t<sulk||t<eat||t<sick||t<happy||t<knock||
      !getSystemService(PowerManager.class).isInteractive()||getSystemService(KeyguardManager.class).isKeyguardLocked())pauseWalk();
-   else if(following)follow(t);else if(pad==null)roam(t);
+   else if(pad==null)roam();
   }
   buddy.invalidate();
-  h.postDelayed(this,leaving?24:walking||t<fear||following?33:t<Math.max(Math.max(happy,knock),eat)?45:180);
+  if((walking||leaving)&&buddy.getVisibility()==View.VISIBLE)buddy.postOnAnimation(this);
+  else h.postDelayed(this,t<fear?33:t<Math.max(Math.max(happy,knock),eat)?45:180);
  }};
  public void onDestroy(){
+  if(buddy!=null)buddy.removeCallbacks(tick);
   live=null;h.removeCallbacksAndMessages(null);hide();
   if(buddy!=null && buddy.isAttachedToWindow())wm.removeView(buddy);
   if(voice!=null){voice.shutdown();voice=null;}
@@ -299,14 +298,14 @@ public class Pet extends Service {
  void games(){open(0);}
  class Buddy extends View {
   Paint p=new Paint(3);
+  Bitmap soil=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("soil","drawable",getPackageName()));
   Bitmap baby=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("baby","drawable",getPackageName()));
   Bitmap steps=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("steps","drawable",getPackageName()));
   Bitmap frames=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("frames","drawable",getPackageName()));
   Bitmap startled=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("startled","drawable",getPackageName()));
   float x,y,strokeX,strokeY;
   long stroked,lastStroke;
-  int px,py;
-  boolean drag,moved,down;
+  boolean moved,down;
   Runnable hold=()->{if(down&&!moved&&!leaving&&now()>sulk){down=false;performHapticFeedback(0);menu();}};
   Buddy(){super(Pet.this);setContentDescription("Fındık, menü için basılı tut");p.setTextAlign(Paint.Align.CENTER);}
   public boolean onTouchEvent(MotionEvent e){
@@ -325,13 +324,13 @@ public class Pet extends Service {
     return true;
    }
    if(action==0){
-    following=false;pauseWalk();down=true;moved=false;x=e.getRawX();y=e.getRawY();px=pos.x;py=pos.y;drag=e.getY()>dp(114)*size;
+    following=false;pauseWalk();down=true;moved=false;x=e.getRawX();y=e.getRawY();
     h.postDelayed(hold,550);
    }else if(action==2 && down){
     int dx=(int)(e.getRawX()-x),dy=(int)(e.getRawY()-y);
     if(moved||Math.hypot(dx,dy)>dp(6)){
      moved=true;h.removeCallbacks(hold);
-     if(drag)move(px+dx,py+dy);else{petting();invalidate();}
+     petting();invalidate();
     }
    }else if(action==1||action==3){
     h.removeCallbacks(hold);
@@ -354,7 +353,7 @@ public class Pet extends Service {
    int index=leaving?new int[]{6,7,8,7}[phase]:sad?2:t<eat?5:t<knock?(knock-t>3400?((knock-t)%500<330?4:3):4):joy?1:0;
    Bitmap sprite=frames;
    if(walking){
-    phase=(int)((t-walkStart)/115%4);
+    phase=(int)((SystemClock.uptimeMillis()-walkStart)/(following?95:130)%4);
     int stride=phase==3?1:phase;
     if(direction==3)index=6+stride;
     else{sprite=steps;index=3*direction+stride;}
@@ -366,10 +365,10 @@ public class Pet extends Service {
    }
    int a=sprite.getWidth()/3,b=sprite.getHeight()/3;
    int l=index%3*a,u=index/3*b;
-   float lift=leaving||walking?phase%2*4:joy?(float)Math.abs(5*Math.sin(t*.011)):0;
-   float breath=(float)Math.sin(t*(t<eat?.024:.003))*1.25f;
+   float lift=leaving||walking?0:joy?(float)Math.abs(5*Math.sin(t*.011)):0;
+   float breath=walking?0:(float)Math.sin(t*(t<eat?.024:.003))*1.25f;
    c.save();c.translate(0,-lift);
-   if(leaving)c.rotate(3*(phase-1.5f),62,90);
+   
    if(walking&&left)c.scale(-1,1,62,90);
    if(t<fear&&!leaving){
     c.translate((float)Math.sin(t*.065)*2,-3);
@@ -377,8 +376,10 @@ public class Pet extends Service {
     label(c,"!",102,30,26);
    }else c.drawBitmap(sprite,new Rect(l,u,l+a,u+b-(walking&&direction==1?3:0)),new RectF(2,31+breath,122,151),p);
    if(dirty){
-    p.setColor(0x95593116);
-    for(int j=0;j<8;j++)c.drawCircle((j%2==0?28:94)+(float)Math.sin(j*7)*5,103+j*4,j%3+2,p);
+    boolean side=walking&&direction==0;
+    p.setAlpha(245);
+    c.drawBitmap(soil,null,side?new RectF(2,24,118,135):new RectF(2,31,122,151),p);
+    p.setAlpha(255);
    }
    if(!leaving&&!hat.isEmpty()&&(walking||index!=4&&index!=3))label(c,hat,walking&&direction==0?84:63,(walking&&direction==0?72:52)+breath,37);
    if(sad&&stroked>0)label(c,"❤ "+Math.min(5,stroked/1000+1)+"/5",62,26,16);

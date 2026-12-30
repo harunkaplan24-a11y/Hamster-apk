@@ -75,7 +75,7 @@ public class Play extends Activity {
  class Board extends View {
   Board(){super(Play.this);p.setTypeface(Typeface.create("sans-serif-medium",0));}
   Bitmap load(String s){return BitmapFactory.decodeResource(getResources(),getResources().getIdentifier(s,"drawable",getPackageName()));}
-  Bitmap scene=load("scenes"),baby=load("baby"),steps=load("steps");
+  Bitmap soil=load("soil"),scene=load("scenes"),baby=load("baby"),steps=load("steps");
   Paint p=new Paint(3);
   int ink=0xff163c41,cream=0xfffffaf0,mint=0xffa5f6d0;
   String[] titles={"Oyun bahçesi","Orman koşusu","Penaltı kupası","Meyve sepeti","Hafıza kartları","Ses taklidi","Banyo"};
@@ -84,7 +84,7 @@ public class Play extends Activity {
   int mode,score,turn,stage,first,second,pairs,moves;
   boolean ended,aim,hit,started;
   long last;
-  float time,wait,jump,velocity,obstacle,high,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
+  float keeperPhase,time,wait,jump,velocity,obstacle,high,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
   float[] fx=new float[4],fy=new float[4];
   int[] type=new int[4];
   boolean[] clean=new boolean[25],matched;
@@ -97,7 +97,7 @@ public class Play extends Activity {
    Collections.shuffle(cards);matched=new boolean[cards.size()];first=second=-1;pairs=0;wait=1.7f;
   }
   void start(int m){
-   resetAudio();mode=m;time=wait=jump=velocity=flight=0;started=ended=aim=hit=false;
+   resetAudio();mode=m;keeperPhase=time=wait=jump=velocity=flight=0;started=ended=aim=hit=false;
    stage=turn=score=moves=0;message="";last=0;high=36;obstacle=390;basket=180;toolX=180;toolY=525;
    Arrays.fill(clean,false);
    for(int i=0;i<4;i++){drop(i);fy[i]=80-i*148;}
@@ -117,21 +117,22 @@ public class Play extends Activity {
    int a=b.getWidth()/3,k=n%3*a,l=n/3*a;
    c.drawBitmap(b,new Rect(k,l,k+a,l+a),new RectF(x-d/2,y-d/2,x+d/2,y+d/2),p);
   }
-  float keeper(){return 180+108*(float)Math.sin(time*(1.8+turn*.13));}
+  float keeper(){return 180+108*(float)Math.sin(keeperPhase);}
   void update(float dt){
    if(ended)return;
+   if(mode==2)keeperPhase+=dt*Rules.keeperSpeed(score);
    time+=dt;wait=Math.max(0,wait-dt);
    if(mode==1&&started){
     velocity-=970*dt;jump=Math.max(0,jump+velocity*dt);if(jump==0)velocity=0;
     obstacle-=dt*(155+turn*3);
-    if(obstacle<95&&obstacle>28&&jump<high-6&&!hit){hit=true;message="Takıldın!";wait=.6f;}
+    if(Rules.collision(obstacle,jump,high)){hit=true;end();return;}
     if(obstacle< -22){
-     if(!hit)score++;
+     score++;
      if(++turn==30){end();return;}
      obstacle=390+random(80);high=31+random(24);hit=false;
     }
    }else if(mode==2&&flight>0){
-    flight+=dt*1.65f;
+    flight+=dt*Rules.ballSpeed(score);
     if(flight>=1){
      flight=0;turn++;wait=1.15f;
      if(goalX<37||goalX>323||goalY<164||goalY>304)message="Dışarı!";
@@ -171,8 +172,8 @@ public class Play extends Activity {
     button(c,604,"Ekrana dön",mint);
    }else if(ended){
     box(c,16,132,328,450,0xf7163c41);
-    pet(c,baby,6,180,225,142);
-    txt(c,mode==6?"Mis gibi oldum!":mode==2?score+" / 15 gol":score+" puan",180,333,26,cream);
+    pet(c,baby,hit?8:6,180,225,142);
+    txt(c,hit?"Takıldın!  "+score+" puan":mode==6?"Mis gibi oldum!":mode==2?score+" / 15 gol":score+" puan",180,333,26,cream);
     if(mode!=6){
      txt(c,"Rekor  "+prefs.getInt("best"+mode,0),180,365,16,mint);
      button(c,389,"Tekrar oyna",cream);
@@ -186,7 +187,7 @@ public class Play extends Activity {
      pet(c,steps,step==3?1:step,63,470-jump,79);
      txt(c,high>44?"🌵":"🪵",obstacle,499,high,cream);
      info(c,"Engel  "+(turn+1)+"/30     •     Puan  "+score);
-     if(wait>0)txt(c,message,180,260,23,ink);
+
     }else if(mode==2){
      box(c,24,152,312,163,cream);box(c,31,159,298,156,0xcc295864);
      p.setColor(0x55ffffff);p.setStrokeWidth(1);
@@ -219,12 +220,23 @@ public class Play extends Activity {
      txt(c,"Susunca ince sesle tekrarlar.",180,605,14,cream);
     }else if(mode==6){
      pet(c,baby,stage==0?5:6,180,342,255);
+     if(stage==0&&prefs.getBoolean("dirty",false)){
+      c.save();
+      for(int i=0;i<25;i++)if(clean[i]){
+       float sx=100+40*(i%5),sy=288+37*(i/5);
+       c.clipOutRect(sx-24,sy-23,sx+24,sy+23);
+      }
+      p.setAlpha(245);
+      c.drawBitmap(soil,null,new RectF(53,214,307,469),p);
+      p.setAlpha(255);c.restore();
+     }
      int count=0;
      for(int i=0;i<25;i++){
       if(clean[i])count++;
       int state=stage+(clean[i]?1:0);
       float x=100+40*(i%5),y=288+37*(i/5);
-      if(state==0){p.setColor(0xa55a331f);c.drawCircle(x,y,9+i%6,p);}
+
+      
       if(state==1){p.setColor(0xcaffffff);c.drawCircle(x,y,21,p);p.setColor(0xaa95e2f6);c.drawCircle(x+6,y-4,9,p);}
       if(state==2)txt(c,"💧",x,y+7,23,cream);
      }
