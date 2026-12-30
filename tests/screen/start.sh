@@ -60,7 +60,17 @@ screen_tap(){
  sleep .10
  adb emu event mouse "$1" "$2" 0 0
 }
+# Start away from the button. A tap directly on the pet belongs to the pet.
+screen_tap 495 610
+sleep .45
+screen_tap 495 925
+sleep 2.8
 adb exec-out screencap -p >out/before.png
+python3 - <<'CHECK'
+from PIL import Image
+im=Image.open("out/before.png").convert("RGB")
+assert any(im.getpixel((x,230))[0]<150 for x in range(185,195)), "Probe button covered"
+CHECK
 screen_tap 190 230
 sleep 2.85
 adb exec-out screencap -p >out/button.png
