@@ -20,7 +20,7 @@ public class Main extends Activity {
   int size=(int)(150*getResources().getDisplayMetrics().density);
   box.addView(image,size,size);
   TextView info=new TextView(this);
-  info.setText("Merhaba, ben Fındık!\n\nBeni okşa ya da menüm için basılı tut. Yerimi değiştirmek için ayaklarımdan sürükle.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
+  info.setText("Merhaba, ben "+getSharedPreferences("pet",0).getString("name","Fındık")+"!\n\nBeni okşa ya da menüm için basılı tut. Yerimi değiştirmek için ayaklarımdan sürükle.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
   info.setTextSize(18); info.setGravity(17); info.setTextColor(0xff533228);
   box.addView(info);
   start=new Button(this);
@@ -39,5 +39,5 @@ public class Main extends Activity {
   if(state==null && Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
     requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
  }
- protected void onResume(){super.onResume();start.setText(Settings.canDrawOverlays(this)?"Fındık’ı çağır":"Görüntüleme izni ver");}
+ protected void onResume(){super.onResume();start.setText(Settings.canDrawOverlays(this)?"Başlat":"Görüntüleme izni ver");}
 }

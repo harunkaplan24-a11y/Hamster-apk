@@ -1,0 +1,285 @@
+package tr.findik;
+import android.app.*;
+import android.os.*;
+import android.view.*;
+import android.content.*;
+import android.graphics.*;
+import android.media.*;
+import android.widget.*;
+import java.io.File;
+import java.util.*;
+
+public class Play extends Activity {
+ SharedPreferences prefs;
+ Board board;
+ MediaRecorder recorder;
+ MediaPlayer player;
+ File clip;
+ Handler handler=new Handler(Looper.getMainLooper());
+ long since,lastVoice;
+ String status="Dinlemek için dokun";
+ public void onCreate(Bundle state){
+  super.onCreate(state);prefs=getSharedPreferences("pet",0);
+  getWindow().setStatusBarColor(0xff163c41);
+  getWindow().setNavigationBarColor(0xff163c41);
+  clip=new File(getCacheDir(),"voice.m4a");clip.delete();
+  board=new Board();setContentView(board);
+  int mode=getIntent().getIntExtra("mode",0);
+  if(mode==7){
+   EditText field=new EditText(this);field.setSingleLine(true);field.setText(prefs.getString("name","Fındık"));field.selectAll();
+   field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(14)});
+   new AlertDialog.Builder(this).setTitle("Yeni adım ne olsun?").setView(field)
+    .setPositiveButton("Kaydet",(d,i)->{String n=field.getText().toString().trim();if(!n.isEmpty())prefs.edit().putString("name",n).apply();finish();})
+    .setNegativeButton("Vazgeç",(d,i)->finish()).setOnCancelListener(d->finish()).show();
+  }else board.start(mode);
+ }
+ protected void onResume(){super.onResume();if(Pet.live!=null)Pet.live.game(true);board.last=0;board.invalidate();}
+ protected void onPause(){resetAudio();if(Pet.live!=null)Pet.live.game(false);super.onPause();}
+ public void onBackPressed(){if(board.mode==0||board.mode==6)finish();else board.start(0);}
+ void resetAudio(){
+  handler.removeCallbacksAndMessages(null);
+  if(recorder!=null){recorder.release();recorder=null;}
+  if(player!=null){player.release();player=null;}
+  clip.delete();status="Dinlemek için dokun";
+ }
+ void listen(){
+  if(player!=null){resetAudio();return;}
+  if(recorder!=null){repeat();return;}
+  if(checkSelfPermission("android.permission.RECORD_AUDIO")!=0){requestPermissions(new String[]{"android.permission.RECORD_AUDIO"},8);return;}
+  try{
+   recorder=new MediaRecorder();recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+   recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+   recorder.setAudioSamplingRate(44100);recorder.setOutputFile(clip.getPath());recorder.prepare();recorder.start();
+   since=SystemClock.elapsedRealtime();lastVoice=0;status="Dinliyorum…";handler.postDelayed(check,120);
+  }catch(Exception ex){resetAudio();status="Mikrofon açılamadı";}
+ }
+ public void onRequestPermissionsResult(int request,String[] names,int[] result){
+  super.onRequestPermissionsResult(request,names,result);
+  if(request==8)status=result.length>0&&result[0]==0?"Başlamak için dokun":"Mikrofon izni gerekli";
+ }
+ Runnable check=new Runnable(){public void run(){
+  if(recorder==null)return;
+  long t=SystemClock.elapsedRealtime();
+  try{if(recorder.getMaxAmplitude()>1100)lastVoice=t;}catch(Exception e){resetAudio();return;}
+  if(t-since>=12000||lastVoice>0&&t-lastVoice>950)repeat();else handler.postDelayed(this,100);
+ }};
+ void repeat(){
+  handler.removeCallbacks(check);
+  try{
+   recorder.stop();recorder.release();recorder=null;
+   player=new MediaPlayer();player.setDataSource(clip.getPath());player.prepare();
+   player.setOnCompletionListener(p->resetAudio());player.setOnErrorListener((p,a,b)->{resetAudio();return true;});
+   player.setPlaybackParams(new PlaybackParams().setPitch(1.8f).setSpeed(1.09f));player.start();status="Şimdi sıra bende!";
+  }catch(Exception e){resetAudio();status="Bir daha deneyelim";}
+ }
+ class Board extends View {
+  Board(){super(Play.this);p.setTypeface(Typeface.create("sans-serif-medium",0));}
+  Bitmap load(String s){return BitmapFactory.decodeResource(getResources(),getResources().getIdentifier(s,"drawable",getPackageName()));}
+  Bitmap scene=load("scenes"),baby=load("baby"),steps=load("steps");
+  Paint p=new Paint(3);
+  int ink=0xff163c41,cream=0xfffffaf0,mint=0xffa5f6d0;
+  String[] titles={"Oyun bahçesi","Orman koşusu","Penaltı kupası","Meyve sepeti","Hafıza kartları","Ses taklidi","Banyo"};
+  String[] hints={"","Zıplamak için dokun","Topu kaleye doğru sürükleyip bırak","Sepeti parmağınla yönet","Aynı kartları bul","Sesin yalnızca bu turda kullanılır",""};
+  String[] fruit={"🍎","🍓","🍋","🍇","🥝","🍒","🍑","🍉","🍊","🍐"};
+  int mode,score,turn,stage,first,second,pairs,moves;
+  boolean ended,aim,hit,started;
+  long last;
+  float time,wait,jump,velocity,obstacle,high,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
+  float[] fx=new float[4],fy=new float[4];
+  int[] type=new int[4];
+  boolean[] clean=new boolean[25],matched;
+  ArrayList<Integer> cards=new ArrayList<>();
+  String message="";
+  int random(int n){return (int)(Math.random()*n);}
+  void drop(int i){fx[i]=24+random(312);type[i]=random(5)==0?-1:random(10);}
+  void deal(){
+   cards.clear();for(int i=0;i<4+stage*2;i++){cards.add(i);cards.add(i);}
+   Collections.shuffle(cards);matched=new boolean[cards.size()];first=second=-1;pairs=0;wait=1.7f;
+  }
+  void start(int m){
+   resetAudio();mode=m;time=wait=jump=velocity=flight=0;started=ended=aim=hit=false;
+   stage=turn=score=moves=0;message="";last=0;high=36;obstacle=390;basket=180;toolX=180;toolY=525;
+   Arrays.fill(clean,false);
+   for(int i=0;i<4;i++){drop(i);fy[i]=80-i*148;}
+   if(m==4)deal();invalidate();
+  }
+  void dirty(){if(mode==1||mode==2)prefs.edit().putBoolean("dirty",true).apply();}
+  void end(){ended=true;dirty();if(mode==6)prefs.edit().putBoolean("dirty",false).apply();
+   else prefs.edit().putInt("best"+mode,Math.max(score,prefs.getInt("best"+mode,0))).apply();}
+  void box(Canvas c,float x,float y,float w,float h,int color){
+   p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,16,16,p);
+  }
+  void txt(Canvas c,String s,float x,float y,float size,int col){
+   p.setTextSize(size);p.setColor(col);p.setTextAlign(Paint.Align.CENTER);c.drawText(s,x,y,p);
+  }
+  void button(Canvas c,float y,String s,int col){box(c,25,y,310,51,col);txt(c,s,180,y+33,17,ink);}
+  void pet(Canvas c,Bitmap b,int n,float x,float y,float d){
+   int a=b.getWidth()/3,k=n%3*a,l=n/3*a;
+   c.drawBitmap(b,new Rect(k,l,k+a,l+a),new RectF(x-d/2,y-d/2,x+d/2,y+d/2),p);
+  }
+  float keeper(){return 180+108*(float)Math.sin(time*(1.8+turn*.13));}
+  void update(float dt){
+   if(ended)return;
+   time+=dt;wait=Math.max(0,wait-dt);
+   if(mode==1&&started){
+    velocity-=970*dt;jump=Math.max(0,jump+velocity*dt);if(jump==0)velocity=0;
+    obstacle-=dt*(155+turn*3);
+    if(obstacle<95&&obstacle>28&&jump<high-6&&!hit){hit=true;message="Takıldın!";wait=.6f;}
+    if(obstacle< -22){
+     if(!hit)score++;
+     if(++turn==30){end();return;}
+     obstacle=390+random(80);high=31+random(24);hit=false;
+    }
+   }else if(mode==2&&flight>0){
+    flight+=dt*1.65f;
+    if(flight>=1){
+     flight=0;turn++;wait=1.15f;
+     if(goalX<37||goalX>323||goalY<164||goalY>304)message="Dışarı!";
+     else if(Math.abs(goalX-keeper())<39&&goalY>182)message="Kurtardı!";
+     else{score++;message="Gooool!";}
+    }
+   }else if(mode==2&&turn==15&&wait==0)end();
+   else if(mode==3&&started){
+    for(int i=0;i<4;i++){
+     fy[i]+=dt*(158+turn*2.3f);
+     if(fy[i]>524){
+      if(Math.abs(fx[i]-basket)<43){score=Math.max(0,score+(type[i]<0?-2:1));message=type[i]<0?"Çürük!  −2":"+1";wait=.42f;}
+      turn++;if(turn>=60){end();break;}fy[i]-=592;drop(i);
+     }
+    }
+   }else if(mode==4&&second>=0&&wait==0){
+    if(cards.get(first).equals(cards.get(second))){matched[first]=matched[second]=true;pairs++;score+=10;}
+    else score=Math.max(0,score-1);
+    first=second=-1;
+    if(pairs*2==cards.size()){if(stage==3)end();else{stage++;deal();}}
+   }
+  }
+  protected void onDraw(Canvas c){
+   long t=SystemClock.uptimeMillis();float dt=last==0?0:Math.min(.05f,(t-last)/1000f);last=t;
+   c.scale(getWidth()/360f,getHeight()/720f);
+   int a=scene.getWidth()/3,mid=a*(mode==6?2:mode==2?1:0)+a/2;
+   c.drawBitmap(scene,new Rect(mid-a/4,0,mid+a/4,scene.getHeight()),new RectF(0,0,360,720),p);
+   update(dt);
+   if(mode==4)c.drawColor(0x88412665);
+   if(mode==5)c.drawColor(0x99622549);
+   box(c,12,34,336,61,0xf2163c41);
+   txt(c,mode==0?prefs.getString("name","Fındık")+"  •  Oyunlar":titles[mode],180,72,20,cream);
+   if(mode==0){
+    pet(c,baby,6,180,169+(float)Math.sin(time*3)*4,136);
+    String[] icons={"","🌲","⚽","🧺","🃏","🎙️"};
+    for(int i=1;i<=5;i++)button(c,249+(i-1)*66,icons[i]+"   "+titles[i],cream);
+    button(c,604,"Ekrana dön",mint);
+   }else if(ended){
+    box(c,16,132,328,450,0xf7163c41);
+    pet(c,baby,6,180,225,142);
+    txt(c,mode==6?"Mis gibi oldum!":mode==2?score+" / 15 gol":score+" puan",180,333,26,cream);
+    if(mode!=6){
+     txt(c,"Rekor  "+prefs.getInt("best"+mode,0),180,365,16,mint);
+     button(c,389,"Tekrar oyna",cream);
+     if(mode==1||mode==2)button(c,450,"Patilerim kirlendi • Banyo",mint);
+    }
+    button(c,514,"Ekrana dön",cream);
+   }else{
+    String subtitle=hints[mode];
+    if(mode==1){
+     int step=((int)(time*9))%4;
+     pet(c,steps,step==3?1:step,63,470-jump,79);
+     txt(c,high>44?"🌵":"🪵",obstacle,499,high,cream);
+     info(c,"Engel  "+(turn+1)+"/30     •     Puan  "+score);
+     if(wait>0)txt(c,message,180,260,23,ink);
+    }else if(mode==2){
+     box(c,24,152,312,163,cream);box(c,31,159,298,156,0xcc295864);
+     p.setColor(0x55ffffff);p.setStrokeWidth(1);
+     for(int j=0;j<15;j++)c.drawLine(40+j*20,159,40+j*20,313,p);
+     for(int j=0;j<8;j++)c.drawLine(31,167+j*20,329,167+j*20,p);
+     pet(c,baby,5,keeper(),250,93);
+     info(c,"Şut  "+Math.min(15,turn+1)+"/15     •     Gol  "+score);
+     if(aim){p.setColor(cream);p.setStrokeWidth(3);c.drawLine(180,535,goalX,goalY,p);txt(c,"◎",goalX,goalY+10,30,cream);}
+     txt(c,"⚽",180+(goalX-180)*flight,535+(goalY-535)*flight+16-60*(float)Math.sin(flight*Math.PI),54-27*flight,cream);
+     if(wait>0){box(c,78,350,204,58,ink);txt(c,message,180,388,25,cream);}
+    }else if(mode==3){
+     for(int i=0;i<4;i++)if(fy[i]>95)txt(c,type[i]<0?"🤢":fruit[type[i]],fx[i],fy[i],34,cream);
+     pet(c,baby,5,basket,509,68);txt(c,"🧺",basket,564,62,cream);
+     info(c,"Meyve  "+turn+"/60     •     Puan  "+score);
+     if(wait>0)txt(c,message,basket,465,18,ink);
+     subtitle="Sürükle  •  🤢 yakalarsan 2 puan gider";
+    }else if(mode==4){
+     info(c,"Tur  "+(stage+1)+"/4     •     Hamle  "+moves+"     •     "+score+" puan");
+     for(int i=0;i<cards.size();i++){
+      float x=18+82*(i%4),y=169+81*(i/4);
+      boolean show=matched[i]||i==first||i==second||wait>0&&second<0;
+      box(c,x,y,76,75,matched[i]?0x9979e6bc:show?cream:ink);
+      txt(c,show?fruit[cards.get(i)]:"✦",x+38,y+50,32,mint);
+     }
+    }else if(mode==5){
+     pet(c,baby,player!=null&&((int)(time*9))%2==0?7:5,180,300,232);
+     info(c,status);
+     button(c,482,recorder!=null?"Dinlemeyi bitir":player!=null?"Durdur":"🎙  Konuş",mint);
+     box(c,10,560,340,61,ink);txt(c,"En fazla 12 saniye dinler.",180,584,14,cream);
+     txt(c,"Susunca ince sesle tekrarlar.",180,605,14,cream);
+    }else if(mode==6){
+     pet(c,baby,stage==0?5:6,180,342,255);
+     int count=0;
+     for(int i=0;i<25;i++){
+      if(clean[i])count++;
+      int state=stage+(clean[i]?1:0);
+      float x=100+40*(i%5),y=288+37*(i/5);
+      if(state==0){p.setColor(0xa55a331f);c.drawCircle(x,y,9+i%6,p);}
+      if(state==1){p.setColor(0xcaffffff);c.drawCircle(x,y,21,p);p.setColor(0xaa95e2f6);c.drawCircle(x+6,y-4,9,p);}
+      if(state==2)txt(c,"💧",x,y+7,23,cream);
+     }
+     info(c,new String[]{"Sabunla","Durula","Kurula"}[stage]+"    •    %"+count*4);
+     txt(c,new String[]{"🧽","🚿","🧻"}[stage],toolX,toolY+12,47,cream);
+     subtitle="Parmağını tüylerimin üzerinde gezdir";
+    }
+    if(mode!=5){box(c,8,577,344,43,0xef163c41);txt(c,subtitle,180,604,15,cream);}
+   }
+   if(mode!=0)button(c,632,mode==6?"Ekrana dön":"Oyunlara dön",cream);
+   postInvalidateOnAnimation();
+  }
+  void info(Canvas c,String s){box(c,25,101,310,40,cream);txt(c,s,180,127,16,ink);}
+  public boolean onTouchEvent(MotionEvent e){
+   float x=e.getX()*360/getWidth(),y=e.getY()*720/getHeight();
+   int event=e.getActionMasked();boolean down=event==0;
+   if(event==MotionEvent.ACTION_CANCEL){aim=false;return true;}
+   if(mode==0){
+    if(down&&x>25&&x<335){
+     if(y>=249&&y<579&&(y-249)%66<51)start(1+(int)((y-249)/66));
+     else if(y>=604&&y<=655)finish();
+    }return true;
+   }
+   if(down&&y>=632&&y<=683){if(mode==6)finish();else start(0);return true;}
+   if(ended){
+    if(down&&mode!=6&&y>=389&&y<440)start(mode);
+    else if(down&&(mode==1||mode==2)&&y>=450&&y<501)start(6);
+    else if(down&&y>=514&&y<565)finish();
+    return true;
+   }
+   if(mode==1&&down){
+    if(!started){started=true;dirty();}
+    if(jump==0)velocity=443;
+   }else if(mode==2&&flight==0&&wait==0){
+    if(down&&Math.hypot(x-180,y-535)<60)aim=true;
+    if(aim){
+     goalX=x;goalY=y;
+     if(event==1){aim=false;if(y<430){flight=.001f;dirty();}}
+    }
+   }else if(mode==3){started=true;basket=Math.max(34,Math.min(326,x));}
+   else if(mode==4&&down&&wait==0&&x>=18&&x<346&&y>=169){
+    int i=(int)((x-18)/82)+(int)((y-169)/81)*4;
+    if(i<cards.size()&&!matched[i]&&first!=i){
+     if(first<0)first=i;else{second=i;moves++;wait=.7f;}
+    }
+   }else if(mode==5&&down&&y>=482&&y<=533)listen();
+   else if(mode==6&&(down||event==2)){
+    toolX=x;toolY=y;int count=0;
+    for(int i=0;i<25;i++){
+     if(Math.hypot(x-100-40*(i%5),y-288-37*(i/5))<39)clean[i]=true;
+     if(clean[i])count++;
+    }
+    if(count==25){Arrays.fill(clean,false);if(++stage==3)end();}
+   }
+   return true;
+  }
+ }
+}
