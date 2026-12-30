@@ -52,7 +52,7 @@ adb shell settings put secure accessibility_enabled 1
 sleep 4
 adb shell settings get secure touch_exploration_enabled
 adb shell dumpsys accessibility | grep -Ei 'tr.findik|mServiceDetectsGestures|TouchExplorationEnabled' | head -20
-adb shell setprop log.tag.PetTest VERBOSE
+
 adb logcat -c
 adb shell wm size
 screen_tap(){
@@ -62,22 +62,27 @@ screen_tap(){
 }
 adb exec-out screencap -p >out/before.png
 screen_tap 190 230
-sleep 3.2
+sleep 2.85
 adb exec-out screencap -p >out/button.png
 screen_tap 495 820
-sleep 3.7
+sleep 2.65
 adb exec-out screencap -p >out/blank.png
-adb logcat -d -s Probe:I AndroidRuntime:E TouchExplorer:V PetTest:V | tail -40
-adb logcat -d -s Probe:I | grep -q BUTTON_OK || { echo "Button did not receive tap"; exit 1; }
+screen_tap 130 950
+sleep .25
+screen_tap 220 250
+sleep 2.75
+adb exec-out screencap -p >out/redirect.png
+adb logcat -d -s Probe:I AndroidRuntime:E TouchExplorer:V | tail -40
+test "$(adb logcat -d -s Probe:I | grep -c BUTTON_OK)" -ge 2 || { echo "Button did not receive tap"; exit 1; }
 python3 - <<'PY'
 from PIL import Image
 results=[]
-for f,x,y in [('button',190,230),('blank',495,820)]:
+for f,x,y in [('button',190,230),('blank',495,820),('redirect',220,250)]:
  im=Image.open('out/'+f+'.png').convert("RGB")
  points=[(i,j) for j in range(50,1200,3) for i in range(0,720,3) if im.getpixel((i,j))[0]>165 and im.getpixel((i,j))[1]>78 and im.getpixel((i,j))[2]<159]
  assert len(points)>50,len(points)
  a,b=[sum(z)/len(z) for z in zip(*points)]
  print(f,"hamster",a,b,"target",x,y)
  results.append(abs(a-x)<65 and abs(b-y)<80)
-assert results==[False,True],results
+assert results==[True,True,True],results
 PY

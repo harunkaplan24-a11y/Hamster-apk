@@ -1,8 +1,8 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
  android:description="@string/follow_note"
- android:accessibilityEventTypes="typeTouchInteractionStart|typeViewClicked|typeViewLongClicked|typeViewFocused|typeViewSelected|typeViewScrolled|typeWindowStateChanged|typeViewTextSelectionChanged|typeContextClicked"
+ android:accessibilityEventTypes="typeTouchInteractionStart"
  android:accessibilityFeedbackType="feedbackGeneric"
  android:canRequestTouchExplorationMode="true"
- android:canRetrieveWindowContent="true"
+ android:canRetrieveWindowContent="false"
  android:canPerformGestures="false"
  android:isAccessibilityTool="false"/>

@@ -88,11 +88,19 @@ public class Pet extends Service {
   }
  }
  String name(){return data.getString("name","Fındık");}
+ String followStatus;
+ String statusLine(){
+  if(Build.VERSION.SDK_INT<33)return "Takip için Android 13 veya üzeri gerekir.";
+  if(Follow.live==null)return "Takip kapalı • Erişilebilirlik → Fındık Takip";
+  if(Follow.active())return "Takip açık • Menü için basılı tut.";
+  return "Takip beklemede • Menü için basılı tut.";
+ }
  void notifyPet(){
+  followStatus=statusLine();
   PendingIntent close=PendingIntent.getService(this,0,new Intent(this,Pet.class).setAction("quit"),PendingIntent.FLAG_IMMUTABLE);
   startForeground(7,new Notification.Builder(this,"pet").setSmallIcon(getApplicationInfo().icon)
-    .setContentTitle(name()+" yanında").setContentText("Menü için basılı tut.")
-    .setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Çıkış yap",close).build());
+    .setContentTitle(name()+" yanında").setContentText(followStatus)
+    .setOnlyAlertOnce(true).setOngoing(true).addAction(android.R.drawable.ic_menu_close_clear_cancel,"Çıkış yap",close).build());
  }
  public void onCreate(){
   super.onCreate();
@@ -156,13 +164,14 @@ public class Pet extends Service {
     &&getSystemService(PowerManager.class).isInteractive()&&!getSystemService(KeyguardManager.class).isKeyguardLocked();
  }
  void walkTo(float screenX,float screenY){
-  if(sheet!=null||buddy.down||now()<sulk||now()<eat||now()<fear||now()<knock)return;
+  if(sheet!=null||buddy.down||now()<sulk)return;
   int[] origin=new int[2];buddy.getLocationOnScreen(origin);
   float x=screenX-origin[0],y=screenY-origin[1];
   if(x>=0&&x<pos.width&&y>=0&&y<pos.height)return;
   targetX=pos.x+Math.round(x-pos.width*.5f);
   targetY=pos.y+Math.round(y-pos.height*.6f);
-  walking=false;following=true;happy=0;wakeTick();
+  h.removeCallbacks(stepAside);
+  walking=false;following=true;happy=fear=0;wakeTick();
  }
  long fear,lastTap;
  int targetX,targetY;
@@ -197,7 +206,7 @@ public class Pet extends Service {
    if(!following&&distance<dp(40)){nextWalk=t+50;return;}
    if(distance<1){following=false;pauseWalk();return;}
    direction=Math.abs(dy)<Math.abs(dx)*.55?0:dy<0?3:Math.abs(dx)<dy*.4?2:1;
-   left=dx<0;walkStart=t;duration=Math.max(1,Math.round(distance*1000/dp(following?170:85)));walking=true;
+   left=dx<0;walkStart=t;duration=Math.max(1,Math.round(distance*1000/dp(following?215:85)));walking=true;
   }
   float f=Math.min(1f,(t-walkStart)/(float)duration);
   move(Rules.coordinate(x0,x1,f),Rules.coordinate(y0,y1,f));
@@ -214,7 +223,7 @@ public class Pet extends Service {
    if(!leaving&&!inGame&&sheet==null)happy=t+1200;
    if(sheet!=null&&sicknessMenu)menu();
   }
-  if(SystemClock.uptimeMillis()>=nextSync){nextSync=SystemClock.uptimeMillis()+1000;Follow.sync();}
+  if(SystemClock.uptimeMillis()>=nextSync){nextSync=SystemClock.uptimeMillis()+1000;Follow.sync();if(!leaving&&!statusLine().equals(followStatus))notifyPet();}
   if(!leaving&&inGame){h.postDelayed(this,500);return;}
   if(size!=growth()){
    size=growth();pos.width=Math.round(dp(124)*size);pos.height=Math.round(dp(152)*size);move(pos.x,pos.y);
@@ -375,7 +384,7 @@ public class Pet extends Service {
    c.save();c.translate(0,-lift);
    
    if(walking&&left)c.scale(-1,1,62,90);
-   if(t<knock&&!leaving){
+   if(t<knock&&!leaving&&!walking){
     float reach=knock-t>3450?(float)Math.sin((knock-t)*Math.PI/500):0;
     c.drawBitmap(pleading,null,new RectF(2,31+breath-3*reach*reach,122,151),p);
    }else if(t<fear&&!leaving){

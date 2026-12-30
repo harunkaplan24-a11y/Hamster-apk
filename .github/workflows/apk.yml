@@ -19,12 +19,12 @@ jobs:
         with:
           name: Findik
           path: Findik.apk
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Findik.apk --title "Fındık 2.$GITHUB_RUN_NUMBER" --notes "Android 8+ • Deneme sürümü. İlk açılışta diğer uygulamaların üzerinde gösterme iznini verin."
       - name: Android 14 touch and overlay test
         timeout-minutes: 9
         run: |
           sudo setfacl -m u:$(whoami):rw /dev/kvm || sudo chown "$(whoami)" /dev/kvm
           python3 -m pip install --quiet Pillow
           bash tests/screen/start.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v2.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Findik.apk --title "Fındık 2.6" --notes "Android 8+ • Deneme sürümü. Takip için Android 13+ ve Fındık Takip erişilebilirlik hizmeti gerekir."
