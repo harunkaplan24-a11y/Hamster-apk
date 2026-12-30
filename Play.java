@@ -13,7 +13,7 @@ public class Play extends Activity {
  SharedPreferences prefs;
  Board board;
  SoundPool effects;
- int hop;
+ int hop,finishSound;
  void jumpSound(boolean longer){
   effects.play(hop,.73f,.73f,1,0,longer?1.36f:1f);
  }
@@ -35,6 +35,7 @@ public class Play extends Activity {
   effects=new SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
     new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
+  finishSound=effects.load(this,getResources().getIdentifier("endgame","raw",getPackageName()),1);
   hop=effects.load(this,getResources().getIdentifier("jump","raw",getPackageName()),1);
   board=new Board();setContentView(board);
   int mode=getIntent().getIntExtra("mode",0);
@@ -100,7 +101,7 @@ public class Play extends Activity {
   long tapTime;
   float air,scroll;
   boolean jumping,longJump;
-  float keeperPhase,time,wait,jump,velocity,obstacle,high,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
+  float keeperPhase,time,wait,jump,velocity,obstacle,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
   float[] fx=new float[4],fy=new float[4];
   int[] type=new int[4];
   boolean[] matched;
@@ -115,14 +116,18 @@ public class Play extends Activity {
   void start(int m){
    resetAudio();mode=m;keeperPhase=time=wait=jump=velocity=flight=0;started=ended=aim=hit=false;
    jumping=longJump=false;air=scroll=0;tapTime=0;
-   if(m==1){started=true;dirty();}
-   stage=turn=score=moves=0;message="";last=0;high=36;obstacle=390;basket=180;toolX=180;toolY=525;
+   if(m==1){started=true;olderType=obstacleType=-1;pickObstacle();dirty();}
+   stage=turn=score=moves=0;message="";last=0;obstacle=390;basket=180;toolX=180;toolY=525;
 
    for(int i=0;i<4;i++){drop(i);fy[i]=80-i*148;}
    if(m==6)initBath();if(m==4)deal();invalidate();
   }
   void dirty(){if(mode==1||mode==2)prefs.edit().putBoolean("dirty",true).apply();}
-  void end(){ended=true;dirty();if(mode==6)prefs.edit().putBoolean("dirty",false).apply();
+  void end(){
+   if(ended)return;
+   ended=true;
+   if(mode==1)effects.play(finishSound,.94f,.94f,1,0,hit?1f:1.28f);
+   dirty();if(mode==6)prefs.edit().putBoolean("dirty",false).apply();
    else prefs.edit().putInt("best"+mode,Math.max(score,prefs.getInt("best"+mode,0))).apply();}
   void box(Canvas c,float x,float y,float w,float h,int color){
    p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,16,16,p);
@@ -148,11 +153,11 @@ public class Play extends Activity {
     float travel=dt*Rules.speed(turn);
     scroll=(scroll+travel)%1440;
     obstacle-=travel;
-    if(Rules.collision(obstacle,jump,high)){hit=true;end();return;}
-    if(obstacle< -22){
+    if(Rules.hits(obstacle,jump,obstacleType)){hit=true;end();return;}
+    if(obstacle< -28){
      score++;
      if(++turn==30){end();return;}
-     obstacle=390+random(80);high=31+random(24);hit=false;
+     obstacle=390+random(80);pickObstacle();hit=false;
     }
    }else if(mode==2&&flight>0){
     flight+=dt*Rules.ballSpeed(score);
@@ -178,7 +183,29 @@ public class Play extends Activity {
     if(pairs*2==cards.size()){if(stage==3)end();else{stage++;deal();}}
    }
   }
-  Bitmap wildlife;
+  Bitmap wildlife,obstacles;
+  final Random obstacleRandom=new Random();
+  int obstacleType,olderType;
+  void pickObstacle(){
+   int next=Rules.nextObstacle(obstacleRandom,olderType,obstacleType);
+   olderType=obstacleType;obstacleType=next;
+  }
+  final Rect[] obstacleFrames={
+   new Rect(33,113,361,292),new Rect(423,47,727,336),
+   new Rect(45,415,351,720),new Rect(40,444,343,720)
+  };
+  void drawObstacle(Canvas c){
+   if(obstacles==null)obstacles=load("obstacles");
+   int frame=obstacleType;
+   float width=Rules.obstacleWidth(frame),height=Rules.obstacleHeight(frame);
+   if(frame==2 && time%1.4f<.22f){frame=3;height*=.91f;}
+   float ground=498;
+   p.setColor(0x55492a16);
+   c.drawOval(obstacle-width*.46f,ground-4,obstacle+width*.46f,ground+2,p);
+   p.setColor(-1);
+   c.drawBitmap(obstacles,obstacleFrames[frame],
+     new RectF(obstacle-width/2,ground-height,obstacle+width/2,ground),p);
+  }
   void animal(Canvas c,int frame,float x,float y,float d,boolean left){
    int edge=wildlife.getWidth()/2,l=(frame%2)*edge,t=(frame/2)*edge;
    c.save();c.translate(x,y);
@@ -188,11 +215,6 @@ public class Play extends Activity {
   }
   void woodland(Canvas c){
    if(wildlife==null)wildlife=load("wildlife");
-   float hop=time*1.8f,cycle=hop-(float)Math.floor(hop);
-   float f=Math.min(1,cycle/.77f);
-   float leap=4*f*(1-f);
-   float run=((float)Math.floor(hop)+f)*60;
-   animal(c,leap>.27f?1:0,405-run%655,422-24*leap,62,true);
    for(int i=0;i<3;i++){
     float t=time+i*.48f;
     float x=(time*(80+i*12)+110+i*148)%615-100;
@@ -243,7 +265,7 @@ public class Play extends Activity {
      woodland(c);
      int step=jumping?2:((int)(time*9))%4;
      pet(c,steps,step==3?1:step,63,470-jump,79);
-     txt(c,"🪵",obstacle,499,high,cream);
+     drawObstacle(c);
      info(c,"Engel  "+(turn+1)+"/30     •     Puan  "+score);
 
     }else if(mode==2){

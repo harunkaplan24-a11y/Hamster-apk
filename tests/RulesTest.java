@@ -2,10 +2,19 @@ package tr.findik;
 
 public class RulesTest {
  public static void main(String[] args){
-  for(int h=31;h<=54;h++){
-   assert Rules.collision(63,0,h);
-   assert !Rules.collision(63,h,h);
-   assert !Rules.collision(150,0,h);
+  java.util.Random rng=new java.util.Random(572);
+  int older=-1,last=-1;
+  int[] count=new int[3];
+  for(int k=0;k<10000;k++){
+   int kind=Rules.nextObstacle(rng,older,last);
+   assert kind!=last||kind!=older;
+   count[kind]++;older=last;last=kind;
+  }
+  for(int kind=0;kind<3;kind++){
+   assert count[kind]>3000&&count[kind]<3700;
+   assert Rules.hits(63,0,kind);
+   assert !Rules.hits(63,Rules.obstacleHeight(kind),kind);
+   assert !Rules.hits(150,0,kind);
   }
   for(int goals=1;goals<=15;goals++){
    assert Rules.keeperSpeed(goals)>Rules.keeperSpeed(goals-1);
@@ -40,17 +49,17 @@ public class RulesTest {
   assert Rules.leap(.85f,false)==0 && Rules.leap(.85f,true)>0;
   assert Rules.leap(1.2f,true)==0;
   for(int fps:new int[]{30,60,90,120}){
-   for(int kind=0;kind<3;kind++){
+   for(int obstacle=0;obstacle<3;obstacle++)for(int kind=0;kind<3;kind++){
     boolean crashed=false;
     for(int i=0;i<fps*3;i++){
      float t=i/(float)fps;
      float x=390-Rules.speed(0)*t;
      float height=kind==0?0:Rules.leap(t-327f/155+(kind==1?.41f:.59f),kind==2);
-     if(Rules.collision(x,height,36))crashed=true;
+     if(Rules.hits(x,height,obstacle))crashed=true;
     }
     assert crashed==(kind==0);
    }
   }
-  System.out.println("Six-hour hunger, two-hour feeding lock, recovery, automatic obstacle, jumps, speed and movement tests passed");
+  System.out.println("Six-hour hunger, two-hour feeding lock, recovery, random log/cactus/rabbit, jumps, speed and movement tests passed");
  }
 }
