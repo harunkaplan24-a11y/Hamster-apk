@@ -63,6 +63,7 @@ public class Pet extends Service {
    e.putInt("weight",weight).putInt("gainDay",age());
   }
   e.apply();hide();
+  chewStream=sounds.play(nibble,.68f,.68f,1,0,1f);wakeTick();
  }
  void open(int mode){
   hide();
@@ -70,7 +71,7 @@ public class Pet extends Service {
  }
  void game(boolean active){
   if(!active&&!leaving)notifyPet();
-  if(active)h.removeCallbacks(stepAside);
+  if(active){finishChewing();h.removeCallbacks(stepAside);}
   inGame=active;Follow.sync();pauseWalk();buddy.down=false;
   buddy.setVisibility(active?View.GONE:View.VISIBLE);
   dirty=data.getBoolean("dirty",false);
@@ -79,7 +80,11 @@ public class Pet extends Service {
 
  public IBinder onBind(Intent i){return null;}
  SoundPool sounds;
- int giggle,squeak;
+ int giggle,squeak,nibble,chewStream;
+ void finishChewing(){
+  if(chewStream!=0)sounds.stop(chewStream);
+  chewStream=0;eat=0;
+ }
  long lastGiggle;
  void petting(){
   happy=now()+1700;knock=0;
@@ -108,6 +113,7 @@ public class Pet extends Service {
   nm.createNotificationChannel(new NotificationChannel("pet","Fındık",NotificationManager.IMPORTANCE_LOW));
   data=getSharedPreferences("pet",0);notifyPet();
   sounds=new SoundPool.Builder().setMaxStreams(1).build();
+  nibble=sounds.load(this,getResources().getIdentifier("nibble","raw",getPackageName()),1);
   squeak=sounds.load(this,getResources().getIdentifier("scare","raw",getPackageName()),1);
   giggle=sounds.load(this,getResources().getIdentifier("giggle","raw",getPackageName()),1);
   wm=getSystemService(WindowManager.class);
@@ -153,7 +159,7 @@ public class Pet extends Service {
  void leave(){
   if(buddy==null){stopSelf();return;}
   if(leaving)return;
-  hide();pauseWalk();leaving=true;Follow.sync();origin=pos.y;exit=now();
+  finishChewing();hide();pauseWalk();leaving=true;Follow.sync();origin=pos.y;exit=now();
   if(voice!=null)voice.stop();
   wakeTick();
  }
@@ -170,19 +176,21 @@ public class Pet extends Service {
   if(x>=0&&x<pos.width&&y>=0&&y<pos.height)return;
   targetX=pos.x+Math.round(x-pos.width*.5f);
   targetY=pos.y+Math.round(y-pos.height*.6f);
-  h.removeCallbacks(stepAside);
+  h.removeCallbacks(stepAside);finishChewing();
   walking=false;following=true;happy=fear=0;wakeTick();
  }
  long fear,lastTap;
  int targetX,targetY;
  Runnable stepAside=()->{
   if(leaving||inGame||sheet!=null||buddy==null||buddy.down)return;
+  finishChewing();
   targetX=pos.x+pos.width/2<w()/2?w()-pos.width:0;
   targetY=pos.y;
   walking=false;following=true;happy=knock=fear=0;
   wakeTick();
  };
  void scare(){
+  finishChewing();
   sounds.play(squeak,.68f,.68f,1,0,1.48f);
   fear=now()+2200;happy=knock=0;following=false;pauseWalk();
   buddy.performHapticFeedback(0);
@@ -218,6 +226,7 @@ public class Pet extends Service {
  Runnable tick=new Runnable(){ public void run(){
   if(!Settings.canDrawOverlays(Pet.this)){stopSelf();return;}
   long t=now();
+  if(chewStream!=0&&(t>=eat||!getSystemService(PowerManager.class).isInteractive()))finishChewing();
   if(sick!=0&&t>=sick){
    sick=0;data.edit().remove("sick").apply();
    if(!leaving&&!inGame&&sheet==null)happy=t+1200;
