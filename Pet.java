@@ -42,7 +42,6 @@ public class Pet extends Service {
  boolean hungry(){return now()>=fullUntil&&now()-fed>=6*HOUR;}
  void fullReply(){
   hide();pauseWalk();replyUntil=now()+2600;
-  if(speak)voice.speak("Ben tokum",TextToSpeech.QUEUE_FLUSH,null,"full");
   wakeTick();
  }
  void feed(int choice){

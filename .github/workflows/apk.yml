@@ -15,6 +15,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: bash build.sh
+      - name: Android 14 touch and overlay test
+        timeout-minutes: 9
+        run: |
+          sudo setfacl -m u:$(whoami):rw /dev/kvm || sudo chown "$(whoami)" /dev/kvm
+          python3 -m pip install --quiet Pillow
+          bash tests/screen/start.sh
       - uses: actions/upload-artifact@v6
         with:
           name: Findik

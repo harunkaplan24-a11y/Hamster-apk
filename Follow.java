@@ -36,10 +36,11 @@ public final class Follow extends AccessibilityService {
   Session(Follow s){service=s;}
   void start(){
    controller=service.getTouchInteractionController(Display.DEFAULT_DISPLAY);
-   controller.registerCallback(null,this);
+
    AccessibilityServiceInfo info=service.getServiceInfo();
    info.flags|=AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE;
    service.setServiceInfo(info);
+   controller.registerCallback(null,this);
   }
   void close(){
    try{

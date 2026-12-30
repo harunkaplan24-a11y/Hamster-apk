@@ -1,0 +1,64 @@
+set -eu
+export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+jar="$ANDROID_HOME/platforms/android-35/android.jar"
+mkdir -p out/probe
+javac -source 8 -target 8 -classpath "$jar" -d out/probe tests/screen/Probe.java
+d8 --min-api 26 --lib "$jar" --output out/probe out/probe/tr/probe/*.class
+aapt2 link -I "$jar" --manifest tests/screen/AndroidManifest.xml -o out/probe.apk
+(cd out/probe && zip ../probe.apk classes.dex)
+apksigner sign --ks out/test.jks --ks-pass pass:android out/probe.apk
+image='system-images;android-34;google_apis;x86_64'
+sdkmanager "$image" "emulator" >out/sdk.log || { tail out/sdk.log; exit 1; }
+echo no | avdmanager create avd --force -n smoke -k "$image" -d pixel_4
+emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 >out/emu.log 2>&1 &
+trap 'adb emu kill || true' EXIT
+timeout 80 adb wait-for-device || { tail -40 out/emu.log; exit 1; }
+for i in {1..75}; do
+ if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+ sleep 2
+done
+adb shell wm size 720x1280
+adb shell wm density 320
+adb shell input keyevent 82
+adb install -g Findik.apk
+adb install out/probe.apk
+adb shell appops set tr.findik SYSTEM_ALERT_WINDOW allow
+adb shell am start -W -n tr.findik/.Main
+sleep 2
+adb shell uiautomator dump /sdcard/main.xml
+adb exec-out cat /sdcard/main.xml >out/main.xml
+python3 - <<'PY'
+import re,subprocess,xml.etree.ElementTree as e
+for n in e.parse("out/main.xml").iter("node"):
+ if n.get("text")=="Başlat":
+  a,b,c,d=map(int,re.findall(r'\d+',n.get("bounds")))
+  subprocess.run(["adb","shell","input","tap",str((a+c)//2),str((b+d)//2)],check=True)
+  break
+else: raise Exception(open("out/main.xml").read())
+PY
+sleep 2
+adb shell am start -W -n tr.probe/.Probe
+adb shell settings put secure enabled_accessibility_services tr.findik/.Follow
+adb shell settings put secure accessibility_enabled 1
+sleep 4
+adb shell settings get secure touch_exploration_enabled
+adb shell dumpsys accessibility | grep -Ei 'tr.findik|mServiceDetectsGestures|TouchExplorationEnabled' | head -20
+adb logcat -c
+adb shell input tap 190 230
+sleep 3.2
+adb exec-out screencap -p >out/button.png
+adb shell input tap 495 820
+sleep 3
+adb exec-out screencap -p >out/blank.png
+adb logcat -d -s Probe:I AndroidRuntime:E | tail -40
+adb logcat -d -s Probe:I | grep -q BUTTON_OK || { echo "Button did not receive tap"; exit 1; }
+python3 - <<'PY'
+from PIL import Image
+for f,x,y in [('button',190,230),('blank',495,820)]:
+ im=Image.open('out/'+f+'.png').convert("RGB")
+ points=[(i,j) for j in range(50,1200,3) for i in range(0,720,3) if im.getpixel((i,j))[0]>165 and im.getpixel((i,j))[1]>78 and im.getpixel((i,j))[2]<159]
+ assert len(points)>50,len(points)
+ a,b=[sum(z)/len(z) for z in zip(*points)]
+ print(f,"hamster",a,b,"target",x,y)
+ assert abs(a-x)<65 and abs(b-y)<80
+PY

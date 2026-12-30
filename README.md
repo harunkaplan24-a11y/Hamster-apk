@@ -8,7 +8,7 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 - Okşamak için başını sıvazla. Hızlı çift dokunuş ürkütür.
 - Fındık serbestçe dolaşır ve üç saniyelik molalar verir. Küçük penceresi dışında dokunuşlar doğrudan açık uygulamaya gider. Önüne gelirse tek dokunuşla karşı kenara gönderebilirsin. Hızlı çift dokunuşta ürküp ince bir ses çıkarır.
 - Orman koşusunda engeller otomatik gelir. Tek dokunuş kısa, 310 ms içinde çift dokunuş uzun atlayıştır.
-- Yemekten vazgeçersen bir dakika küser. Beş saniye okşayarak barışabilirsin. Bir saatte üç öğünden sonra dördüncü denemede 5 saniye dinlenir. Mide bulantısı toplam 30 saniyede geçer. Bulantı başladığı andan itibaren iki saat yemek yemez. Besle seçeneğinde “Ben tokum” der. Konuşma için Türkçe ses motoru gerekir.
+- Yemekten vazgeçersen bir dakika küser. Beş saniye okşayarak barışabilirsin. Bir saatte üç öğünden sonra dördüncü denemede 5 saniye dinlenir. Mide bulantısı toplam 30 saniyede geçer. Bulantı başladığı andan itibaren iki saat yemek yemez. Besle seçeneğinde “Ben tokum” yazısı sessizce görünür.
 - Son öğünden altı saat sonra acıkır. Uygulama çalışırken ekran açık ve kilitsiz olduğunda altı saatte bir hatırlatır. Ses için Türkçe metin okuma gerekir. Günlük ilk beslemeyle kilo alır ve haftada bir boyu biraz artar.
 - Orman koşusu ve penaltı patileri kirletir. Banyo için tüm lekeleri sabunla, köpükleri durula ve damlaları kurula. Meyve sepeti, hafıza ve ses taklidinde kirlenmez.
 - Ses taklidinde Konuş düğmesine dokun. İlk izinden sonra yeniden dokun. Kayıt sessizlikte veya 12 saniyede biter. Geçici ses dosyası oynatma sonunda veya oyun arka plana alındığında silinir. İnternet izni yoktur.
