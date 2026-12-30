@@ -9,7 +9,7 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 
 public class Main extends Activity {
- Button start;
+ Button start,follow;
  public void onCreate(Bundle state){
   super.onCreate(state);
   LinearLayout box=new LinearLayout(this);
@@ -23,6 +23,18 @@ public class Main extends Activity {
   info.setText("Merhaba, ben "+getSharedPreferences("pet",0).getString("name","Fındık")+"!\n\nBeni okşa ya da menüm için basılı tut. Sen telefonunu kullanırken ben gezinirim. Önüne gelirsem bana bir kez dokun, kenara geçeyim.\n\nDiğer uygulamaların üzerinde görünebilmem için izin verip buraya dön.\n");
   info.setTextSize(18); info.setGravity(17); info.setTextColor(0xff533228);
   box.addView(info);
+  if(Build.VERSION.SDK_INT>=33){
+   follow=new Button(this);follow.setAllCaps(false);
+   follow.setOnClickListener(v->new AlertDialog.Builder(this)
+     .setTitle("Fındık Takip")
+     .setMessage("Bu isteğe bağlı erişilebilirlik hizmeti, Fındık açıkken diğer uygulamalardaki dokunuşlarının başlangıç konumunu alır. Fındık o noktaya yürürken hareket açık uygulamaya iletilir. Ekran içeriği okunmaz, dokunma geçmişi kaydedilmez veya paylaşılmaz.\n\nKabul ediyorsan erişilebilirlik ayarlarında Fındık Takip hizmetini açıp geri dön. İstediğin zaman aynı yerden kapatabilirsin.")
+     .setNegativeButton("Vazgeç",null)
+     .setPositiveButton("Kabul et ve ayarları aç",(dialog,which)->{
+      try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
+      catch(ActivityNotFoundException e){Toast.makeText(this,"Ayarlar → Erişilebilirlik → Fındık Takip",Toast.LENGTH_LONG).show();}
+     }).show());
+   box.addView(follow,-1,-2);
+  }
   start=new Button(this);
   GradientDrawable bg=new GradientDrawable(); bg.setColor(0xff176657);bg.setCornerRadius(80);
   start.setBackground(bg);start.setTextColor(-1);start.setAllCaps(false);start.setTextSize(18);
@@ -39,5 +51,5 @@ public class Main extends Activity {
   if(state==null && Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
     requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
  }
- protected void onResume(){super.onResume();start.setText(Settings.canDrawOverlays(this)?"Başlat":"Görüntüleme izni ver");}
+ protected void onResume(){super.onResume();if(follow!=null)follow.setText(Follow.live==null?"Fındık Takip • İzin ver":"Fındık Takip • Ayarlar");start.setText(Settings.canDrawOverlays(this)?"Başlat":"Görüntüleme izni ver");}
 }

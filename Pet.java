@@ -72,7 +72,7 @@ public class Pet extends Service {
  void game(boolean active){
   if(!active&&!leaving)notifyPet();
   if(active)h.removeCallbacks(stepAside);
-  inGame=active;pauseWalk();buddy.down=false;
+  inGame=active;Follow.sync();pauseWalk();buddy.down=false;
   buddy.setVisibility(active?View.GONE:View.VISIBLE);
   dirty=data.getBoolean("dirty",false);
   if(active){knock=0;if(voice!=null)voice.stop();}
@@ -146,11 +146,25 @@ public class Pet extends Service {
  void leave(){
   if(buddy==null){stopSelf();return;}
   if(leaving)return;
-  hide();pauseWalk();leaving=true;origin=pos.y;exit=now();
+  hide();pauseWalk();leaving=true;Follow.sync();origin=pos.y;exit=now();
   if(voice!=null)voice.stop();
   wakeTick();
  }
  boolean following, sicknessMenu;
+ long nextSync;
+ boolean readyToFollow(){
+  return buddy!=null&&buddy.isAttachedToWindow()&&!leaving&&!inGame
+    &&getSystemService(PowerManager.class).isInteractive()&&!getSystemService(KeyguardManager.class).isKeyguardLocked();
+ }
+ void walkTo(float screenX,float screenY){
+  if(sheet!=null||buddy.down||now()<sulk||now()<eat||now()<fear||now()<knock)return;
+  int[] origin=new int[2];buddy.getLocationOnScreen(origin);
+  float x=screenX-origin[0],y=screenY-origin[1];
+  if(x>=0&&x<pos.width&&y>=0&&y<pos.height)return;
+  targetX=pos.x+Math.round(x-pos.width*.5f);
+  targetY=pos.y+Math.round(y-pos.height*.6f);
+  walking=false;following=true;happy=0;wakeTick();
+ }
  long fear,lastTap;
  int targetX,targetY;
  Runnable stepAside=()->{
@@ -184,7 +198,7 @@ public class Pet extends Service {
    if(!following&&distance<dp(40)){nextWalk=t+50;return;}
    if(distance<1){following=false;pauseWalk();return;}
    direction=Math.abs(dy)<Math.abs(dx)*.55?0:dy<0?3:Math.abs(dx)<dy*.4?2:1;
-   left=dx<0;walkStart=t;duration=Math.max(1,Math.round(distance*1000/dp(following?295:85)));walking=true;
+   left=dx<0;walkStart=t;duration=Math.max(1,Math.round(distance*1000/dp(following?170:85)));walking=true;
   }
   float f=Math.min(1f,(t-walkStart)/(float)duration);
   move(Rules.coordinate(x0,x1,f),Rules.coordinate(y0,y1,f));
@@ -201,6 +215,7 @@ public class Pet extends Service {
    if(!leaving&&!inGame&&sheet==null)happy=t+1200;
    if(sheet!=null&&sicknessMenu)menu();
   }
+  if(SystemClock.uptimeMillis()>=nextSync){nextSync=SystemClock.uptimeMillis()+1000;Follow.sync();}
   if(!leaving&&inGame){h.postDelayed(this,500);return;}
   if(size!=growth()){
    size=growth();pos.width=Math.round(dp(124)*size);pos.height=Math.round(dp(152)*size);move(pos.x,pos.y);
@@ -226,7 +241,7 @@ public class Pet extends Service {
  }};
  public void onDestroy(){
   if(buddy!=null)buddy.removeCallbacks(tick);
-  live=null;h.removeCallbacksAndMessages(null);hide();
+  live=null;Follow.sync();h.removeCallbacksAndMessages(null);hide();
   if(buddy!=null && buddy.isAttachedToWindow())wm.removeView(buddy);
   if(voice!=null){voice.shutdown();voice=null;}
   sounds.release();if(tone!=null)tone.release();

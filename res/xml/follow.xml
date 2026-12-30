@@ -1,0 +1,7 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+ android:description="@string/follow_note"
+ android:accessibilityFeedbackType="feedbackGeneric"
+ android:canRequestTouchExplorationMode="true"
+ android:canRetrieveWindowContent="false"
+ android:canPerformGestures="false"
+ android:isAccessibilityTool="false"/>

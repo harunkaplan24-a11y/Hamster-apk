@@ -13,3 +13,9 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 - Orman koşusu ve penaltı patileri kirletir. Banyo için tüm lekeleri sabunla, köpükleri durula ve damlaları kurula. Meyve sepeti, hafıza ve ses taklidinde kirlenmez.
 - Ses taklidinde Konuş düğmesine dokun. İlk izinden sonra yeniden dokun. Kayıt sessizlikte veya 12 saniyede biter. Geçici ses dosyası oynatma sonunda veya oyun arka plana alındığında silinir. İnternet izni yoktur.
 - Çıkış yap arka plan hizmetini durdurur.
+
+## Fındık Takip • Android 13 ve üzeri
+
+Başlangıç ekranındaki Fındık Takip düğmesinden açıklamayı okuyup kabul edersen Android erişilebilirlik ayarlarına gidebilirsin. Fındık Takip hizmetini etkinleştirip uygulamaya dön ve Başlat'a dokun. Hizmeti aynı ayarlardan kapatabilirsin.
+
+Fındık çalışırken hareketin başlangıç noktasına doğru yürür. Android aynı hareketi uygulamaya iletir. Hamsterın kendi penceresine dokunursan Fındık tepki verir. Kilit ekranında, mini oyunlarda ve başka bir dokunarak keşfetme hizmeti etkinken takip başlatılmaz. Takip için ekran içeriğine erişim, yapay tıklama ve ağ izni istenmez. Dokunma geçmişi kaydedilmez.
