@@ -7,9 +7,14 @@ d8 --min-api 26 --lib "$jar" --output out/probe out/probe/tr/probe/*.class
 aapt2 link -I "$jar" --manifest tests/screen/AndroidManifest.xml -o out/probe.apk
 (cd out/probe && zip ../probe.apk classes.dex)
 apksigner sign --ks out/test.jks --ks-pass pass:android out/probe.apk
+export ANDROID_USER_HOME="$HOME/.android" ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-34;default;x86_64'
-timeout 170 sdkmanager "$image" >out/sdk.log || { tail out/sdk.log; exit 1; }
-echo no | avdmanager create avd --force -n smoke -k "$image" -d pixel_4
+timeout 230 sdkmanager "$image" >out/sdk.log || { tail out/sdk.log; exit 1; }
+echo no | avdmanager create avd --force -n smoke -k "$image" -d pixel_4 -p "$ANDROID_AVD_HOME/smoke.avd"
+if ! test -f "$ANDROID_AVD_HOME/smoke.ini"; then printf "avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n" "$ANDROID_AVD_HOME/smoke.avd" > "$ANDROID_AVD_HOME/smoke.ini"; fi
+ls -al "$ANDROID_AVD_HOME"
+emulator -list-avds
 echo "Emulator starting"; emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 >out/emu.log 2>&1 &
 trap 'adb emu kill || true' EXIT
 timeout 80 adb wait-for-device || { tail -40 out/emu.log; exit 1; }

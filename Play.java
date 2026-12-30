@@ -103,7 +103,7 @@ public class Play extends Activity {
   float keeperPhase,time,wait,jump,velocity,obstacle,high,ballX,ballY,goalX,goalY,flight,basket,toolX,toolY;
   float[] fx=new float[4],fy=new float[4];
   int[] type=new int[4];
-  boolean[] clean=new boolean[25],matched;
+  boolean[] matched;
   ArrayList<Integer> cards=new ArrayList<>();
   String message="";
   int random(int n){return (int)(Math.random()*n);}
@@ -117,9 +117,9 @@ public class Play extends Activity {
    jumping=longJump=false;air=scroll=0;tapTime=0;
    if(m==1){started=true;dirty();}
    stage=turn=score=moves=0;message="";last=0;high=36;obstacle=390;basket=180;toolX=180;toolY=525;
-   Arrays.fill(clean,false);
+
    for(int i=0;i<4;i++){drop(i);fy[i]=80-i*148;}
-   if(m==4)deal();invalidate();
+   if(m==6)initBath();if(m==4)deal();invalidate();
   }
   void dirty(){if(mode==1||mode==2)prefs.edit().putBoolean("dirty",true).apply();}
   void end(){ended=true;dirty();if(mode==6)prefs.edit().putBoolean("dirty",false).apply();
@@ -253,42 +253,96 @@ public class Play extends Activity {
      button(c,482,recorder!=null?"Dinlemeyi bitir":player!=null?"Durdur":"🎙  Konuş",mint);
      box(c,10,560,340,61,ink);txt(c,"En fazla 12 saniye dinler.",180,584,14,cream);
      txt(c,"Susunca ince sesle tekrarlar.",180,605,14,cream);
-    }else if(mode==6){
-     pet(c,baby,stage==0?5:6,180,342,255);
-     if(stage==0&&prefs.getBoolean("dirty",false)){
-      c.save();
-      for(int i=0;i<25;i++)if(clean[i]){
-       float sx=100+40*(i%5),sy=288+37*(i/5);
-       c.clipOutRect(sx-24,sy-23,sx+24,sy+23);
-      }
-      p.setAlpha(245);
-      c.drawBitmap(soil,null,new RectF(53,214,307,469),p);
-      p.setAlpha(255);c.restore();
-     }
-     int count=0;
-     for(int i=0;i<25;i++){
-      if(clean[i])count++;
-      int state=stage+(clean[i]?1:0);
-      float x=100+40*(i%5),y=288+37*(i/5);
-
-      
-      if(state==1){p.setColor(0xcaffffff);c.drawCircle(x,y,21,p);p.setColor(0xaa95e2f6);c.drawCircle(x+6,y-4,9,p);}
-      if(state==2)txt(c,"💧",x,y+7,23,cream);
-     }
-     info(c,new String[]{"Sabunla","Durula","Kurula"}[stage]+"    •    %"+count*4);
-     txt(c,new String[]{"🧽","🚿","🧻"}[stage],toolX,toolY+12,47,cream);
-     subtitle="Parmağını tüylerimin üzerinde gezdir";
-    }
-    if(mode!=5){box(c,8,577,344,43,0xef163c41);txt(c,subtitle,180,604,15,cream);}
+    }else if(mode==6)drawBath(c);
+    if(mode!=5&&mode!=6){box(c,8,577,344,43,0xef163c41);txt(c,subtitle,180,604,15,cream);}
    }
    if(mode!=0)button(c,632,mode==6?"Ekrana dön":"Oyunlara dön",cream);
    postInvalidateOnAnimation();
+  }
+  Bitmap bathTools,layer;
+  Canvas surface;
+  boolean washing,used;
+  final Paint wipe=new Paint(3);
+  final String[] titlesBath={"Köpürt","Durula","Kurula"};
+  final String[] nextBath={"Suya geç","Havluyla kurula","Banyoyu bitir"};
+  void initBath(){
+   if(bathTools==null)bathTools=load("bathtools");
+   if(layer==null){
+    layer=Bitmap.createBitmap(720,1000,Bitmap.Config.ARGB_8888);
+    surface=new Canvas(layer);surface.scale(2,2);
+    wipe.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
+   }
+   layer.eraseColor(0);
+   if(prefs.getBoolean("dirty",false))surface.drawBitmap(soil,null,new RectF(53,214,307,469),p);
+   toolX=180;toolY=486;washing=used=false;
+  }
+  void tool(Canvas c,int n,float x,float y,float width){
+   int a=bathTools.getWidth()/2,b=bathTools.getHeight()/2;
+   int l=n%2*a,t=n/2*b;float r=width/2;
+   c.drawBitmap(bathTools,new Rect(l+3,t+3,l+a-3,t+b-3),new RectF(x-r,y-r,x+r,y+r),p);
+  }
+  void rub(float x,float y){
+   if(Math.hypot((x-180)/110,(y-342)/119)>1.04)return;
+   if(washing&&used&&Math.hypot(toolX-x,toolY-y)<6)return;
+   used=true;toolX=x;toolY=y;
+   if(stage==0){
+    tool(surface,0,x,y,60+random(27));
+   }else{
+    surface.drawCircle(x,y,stage==1?38:49,wipe);
+    if(stage==1){
+     for(int j=0;j<6;j++){
+      float dx=x+random(48)-24,dy=y+random(40)-20;
+      p.setColor(0x9993daf5);surface.drawOval(dx-2,dy-3,dx+2,dy+4,p);
+      p.setColor(0xddffffff);surface.drawCircle(dx-1,dy-1,1,p);
+     }
+     p.setColor(-1);
+    }
+   }
+  }
+  void drawBath(Canvas c){
+   pet(c,baby,stage==0?5:6,180,342,255);
+   c.drawBitmap(layer,null,new RectF(0,0,360,500),p);
+   info(c,(stage+1)+" / 3     •     "+titlesBath[stage]);
+   if(stage==1&&washing){
+    float hx=toolX+34,hy=toolY-76;
+    p.setStrokeWidth(2);
+    for(int j=0;j<17;j++){
+     float f=(time*2.7f+j*.176f)%1;
+     float dx=hx-20-f*14+(j%7-3)*(2+f*5),dy=hy+15+f*68;
+     p.setColor(j%2==0?0xd6ffffff:0xd680d5ff);c.drawLine(dx,dy,dx-2,dy+8,p);
+    }
+    p.setColor(-1);tool(c,2,hx,hy,100);
+   }else tool(c,stage+1,washing?toolX:180,washing?toolY:482,washing?99:78);
+   box(c,11,524,338,39,0xef163c41);
+   txt(c,new String[]{"Süngeri tüylerimde gezdir","Duşu köpüklerin üzerinde gezdir","Havluyla su damlalarını sil"}[stage],180,549,15,cream);
+   button(c,571,nextBath[stage],used?mint:0xffc5cece);
+  }
+  void washTouch(float x,float y,boolean down,int event){
+   if(down&&y>=571&&y<=622&&x>=25&&x<=335){
+    if(!used)return;
+    washing=false;used=false;
+    if(stage==2){end();return;}
+    stage++;
+    if(stage==2){
+     layer.eraseColor(0);
+     for(int i=0;i<68;i++){
+      double angle=i*2.4;float r=12*(float)Math.sqrt(i);
+      float px=180+r*(float)Math.cos(angle),py=351+r*(float)Math.sin(angle);
+      p.setColor(0xb969bddf);surface.drawOval(px-3,py-5,px+3,py+5,p);
+      p.setColor(-1);surface.drawCircle(px-1,py-2,1.3f,p);
+     }
+    }
+    return;
+   }
+   if(down){washing=y>=168&&y<524;toolX=180;toolY=500;}
+   if(washing&&(down||event==2))rub(x,y);
+   if(event==1||event==3)washing=false;
   }
   void info(Canvas c,String s){box(c,25,101,310,40,cream);txt(c,s,180,127,16,ink);}
   public boolean onTouchEvent(MotionEvent e){
    float x=e.getX()*360/getWidth(),y=e.getY()*720/getHeight();
    int event=e.getActionMasked();boolean down=event==0;
-   if(event==MotionEvent.ACTION_CANCEL){aim=false;return true;}
+   if(event==MotionEvent.ACTION_CANCEL){washing=false;aim=false;return true;}
    if(mode==0){
     if(down&&x>25&&x<335){
      if(y>=249&&y<579&&(y-249)%66<51)start(1+(int)((y-249)/66));
@@ -323,14 +377,7 @@ public class Play extends Activity {
      if(first<0)first=i;else{second=i;moves++;wait=.7f;}
     }
    }else if(mode==5&&down&&y>=482&&y<=533)listen();
-   else if(mode==6&&(down||event==2)){
-    toolX=x;toolY=y;int count=0;
-    for(int i=0;i<25;i++){
-     if(Math.hypot(x-100-40*(i%5),y-288-37*(i/5))<39)clean[i]=true;
-     if(clean[i])count++;
-    }
-    if(count==25){Arrays.fill(clean,false);if(++stage==3)end();}
-   }
+   else if(mode==6)washTouch(x,y,down,event);
    return true;
   }
  }
