@@ -20,6 +20,13 @@ public class RulesTest {
    }
    assert previous==target;
   }
+  long onset=1700000000000L;
+  long until=Rules.fullUntil(onset);
+  assert Rules.isFull(onset,until);
+  assert Rules.isFull(onset+Rules.RECOVERY,until);
+  assert Rules.isFull(onset+7199999,until);
+  assert !Rules.isFull(onset+7200000,until);
+  assert !Rules.isFull(onset+7200001,until);
   assert Rules.resting(0,Rules.RECOVERY);
   assert !Rules.resting(5000,Rules.RECOVERY);
   assert Rules.RECOVERY==30000;
@@ -40,6 +47,6 @@ public class RulesTest {
     assert crashed==(kind==0);
    }
   }
-  System.out.println("Recovery, automatic obstacle, jumps, speed and movement tests passed");
+  System.out.println("Two-hour feeding lock, recovery, automatic obstacle, jumps, speed and movement tests passed");
  }
 }

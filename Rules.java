@@ -2,6 +2,8 @@ package tr.findik;
 
 final class Rules {
  static final long RECOVERY=30000;
+ static long fullUntil(long onset){return onset+2*3600000L;}
+ static boolean isFull(long now,long until){return now<until;}
  static boolean resting(long t,long until){return until-t>RECOVERY-5000;}
  static float speed(int turn){return 155+turn*3;}
  static float leap(float seconds,boolean longer){
