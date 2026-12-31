@@ -138,7 +138,9 @@ public class Play extends Activity {
   void button(Canvas c,float y,String s,int col){box(c,25,y,310,51,col);txt(c,s,180,y+33,17,ink);}
   void pet(Canvas c,Bitmap b,int n,float x,float y,float d){
    int a=b.getWidth()/3,k=n%3*a,l=n/3*a;
-   c.drawBitmap(b,new Rect(k,l,k+a,l+a),new RectF(x-d/2,y-d/2,x+d/2,y+d/2),p);
+   RectF area=new RectF(x-d/2,y-d/2,x+d/2,y+d/2);
+   c.drawBitmap(Look.tint(b,prefs.getInt("fur",0)),new Rect(k,l,k+a,l+a),area,p);
+   if(mode!=6)Look.accessories(c,area,Look.head(prefs),prefs.getInt("faceStyle",0),prefs.getInt("bodyStyle",0),b==steps,false);
   }
   float keeper(){return 180+108*(float)Math.sin(keeperPhase);}
   void update(float dt){
@@ -427,3 +429,4 @@ public class Play extends Activity {
   }
  }
 }
+

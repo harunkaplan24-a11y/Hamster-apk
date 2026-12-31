@@ -1,16 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="tr.findik" android:versionCode="16" android:versionName="2.7.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="tr.findik" android:versionCode="17" android:versionName="2.8">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+ <uses-permission android:name="android.permission.CAMERA"/>
+ <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+ <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
  <application android:label="Fındık" android:icon="@drawable/icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <activity android:name=".Main" android:exported="true" android:excludeFromRecents="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
   <activity android:name=".Play" android:exported="false" android:screenOrientation="portrait" android:excludeFromRecents="true" android:taskAffinity="tr.findik.play"/>
+  <activity android:name=".Photo" android:exported="false" android:screenOrientation="portrait" android:excludeFromRecents="true" android:taskAffinity="tr.findik.photo"/>
   <service android:name=".Follow" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true" android:enabled="@bool/follow_supported" android:label="Fındık Takip">
    <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
    <meta-data android:name="android.accessibilityservice" android:resource="@xml/follow"/>
@@ -20,3 +24,4 @@
   </service>
  </application>
 </manifest>
+

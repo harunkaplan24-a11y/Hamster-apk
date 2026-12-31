@@ -2,7 +2,7 @@ set -eux
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p out/probe
-javac -source 8 -target 8 -classpath "$jar" -d out/probe tests/screen/Probe.java
+javac -source 8 -target 8 -classpath "$jar" -d out/probe tests/screen/Probe.java tests/screen/PhotoTest.java
 d8 --min-api 26 --lib "$jar" --output out/probe out/probe/tr/probe/*.class
 aapt2 link -I "$jar" --manifest tests/screen/AndroidManifest.xml -o out/probe.apk
 (cd out/probe && zip ../probe.apk classes.dex)
@@ -17,7 +17,7 @@ ls -al "$ANDROID_AVD_HOME"
 emulator -list-avds
 config="$ANDROID_AVD_HOME/smoke.avd/config.ini"
 sed -i -E '/^(hw.lcd.width|hw.lcd.height|hw.lcd.density|skin.name|skin.path) *=/d' "$config"
-printf '\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nskin.name=720x1280\n' >> "$config"
+printf '\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nskin.name=720x1280\nhw.camera.front=emulated\nhw.camera.back=emulated\n' >> "$config"
 echo "Emulator starting"; emulator -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 >out/emu.log 2>&1 &
 trap 'adb emu kill || true' EXIT
 timeout 80 adb wait-for-device || { tail -40 out/emu.log; exit 1; }
@@ -96,3 +96,9 @@ for f,x,y in [('button',190,230),('blank',495,820),('redirect',220,250)]:
  results.append(abs(a-x)<65 and abs(b-y)<80)
 assert results==[True,True,True],results
 PY
+
+# Exercise both camera directions and gallery writes in the same emulator.
+adb shell settings put secure accessibility_enabled 0
+adb shell settings put secure enabled_accessibility_services ""
+adb shell am instrument -w tr.probe/.PhotoTest | tee out/photo.log
+grep -q PHOTO_SMOKE_OK out/photo.log

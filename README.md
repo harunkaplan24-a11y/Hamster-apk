@@ -12,6 +12,8 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 - Son öğünden altı saat sonra acıkır. Uygulama çalışırken ekran açık ve kilitsiz olduğunda altı saatte bir hatırlatır. Ses için Türkçe metin okuma gerekir. Günlük ilk beslemeyle kilo alır ve haftada bir boyu biraz artar.
 - Orman koşusu ve penaltı patileri kirletir. Süngeri gezdirip Suya geç düğmesine bas. Duşla köpükleri akıttıktan sonra Havluyla kurula düğmesine bas. Kurulama bitince Banyoyu bitir düğmesine dokun. Süre sınırı yoktur. Meyve sepeti, hafıza ve ses taklidinde kirlenmez.
 - Ses taklidinde Konuş düğmesine dokun. İlk izinden sonra yeniden dokun. Kayıt sessizlikte veya 12 saniyede biter. Geçici ses dosyası oynatma sonunda veya oyun arka plana alındığında silinir. İnternet izni yoktur.
+- Süsle menüsünde altı tüy rengi, şapkalar, taçlar, gözlükler, bıyık, atkılar, papyon ve başka süsler bulunur. Baş, yüz ve boyun süsleri ayrı ayrı seçilebilir; görünüm oyunlarda ve fotoğraflarda da kullanılır.
+- Fotoğraf çek seçeneğinde ön ve arka kamerayı kullan, Fındık’ı fotoğraf üzerinde istediğin yere sürükle, boyutunu ve pozunu değiştir. Fotoğraf çek düğmesi üç saniyelik geri sayımın ardından kamera fotoğrafıyla Fındık’ı birleştirip Pictures/Findik albümüne kaydeder. Kamera yalnızca bu ekran açıkken çalışır. Android 8–9’da galeriye yazma izni de gerekir.
 - Çıkış yap arka plan hizmetini durdurur.
 
 ## Fındık Takip • Android 13 ve üzeri
@@ -19,3 +21,4 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 Başlangıç ekranındaki Fındık Takip düğmesinden açıklamayı okuyup kabul edersen Android erişilebilirlik ayarlarına gidebilirsin. Fındık Takip hizmetini etkinleştirip uygulamaya dön ve Başlat'a dokun. Hizmeti aynı ayarlardan kapatabilirsin.
 
 Dokunuşun başladığı konum, simge, düğme veya boş alan ayrımı yapılmadan hedef olur. Aynı hareket açık uygulamaya iletilir. Takip için pencere içeriğine erişilmez ve dokunuş geçmişi kaydedilmez. Fındık’ın küçük penceresine doğrudan dokunursan yalnızca Fındık tepki verir. Menü açıkken, küstüğünde, mini oyunlarda veya ekran kilitliyken takip duraklar. Başka bir dokunarak keşfetme hizmeti etkinse takip başlamaz. Bildirimde takip durumunu kontrol edebilirsin.
+

@@ -69,6 +69,10 @@ public class Pet extends Service {
   hide();
   startActivity(new Intent(this,Play.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("mode",mode));
  }
+ void photo(){
+  hide();
+  startActivity(new Intent(this,Photo.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));
+ }
  void game(boolean active){
   if(!active&&!leaving)notifyPet();
   if(active){finishChewing();h.removeCallbacks(stepAside);}
@@ -308,13 +312,7 @@ public class Pet extends Service {
   page((age()<28?"Bebek ":"")+name()+"  •  "+(age()+1)+". gün  •  "+weight+" g\n"+(now()<sick?"Midem bulanıyor":now()<fullUntil?"Tokum • "+((fullUntil-now()+59999)/60000)+" dk":hungry()?"Acıktım":"Tokum")+(dirty?"  •  Kirliyim":""));
   sicknessMenu=now()<sick;
   row("🎮  Oyun oyna",this::games);
-  row("🎀  Süsle",()->{
-   page("Bugün ne takayım?");
-   String[] icons={"🎀","👑","🎩","🎄","🌸",""};
-   String[] names={"Fiyonk","Taç","Şapka","Yılbaşı ağacı","Çiçek","Süsleri çıkar"};
-   for(int n=0;n<icons.length;n++){String s=icons[n];row(s+"  "+names[n],()->{hat=s;data.edit().putString("hat",s).apply();hide();happy=now()+1800;});}
-   row("Geri",this::menu);
-  });
+  row("🎀  Süsle",this::decorations);
   row("🥕  Besle",()->{
    if(Rules.isFull(now(),fullUntil)){fullReply();return;}
    if(now()<eat){hide();return;}
@@ -326,9 +324,29 @@ public class Pet extends Service {
    row("Vazgeç",()->{hide();sulk=now()+60000;data.edit().putLong("sulk",sulk).apply();});
   });
   row("🛁  Banyo yaptır",this::wash);
+  row("📷  Fotoğraf çek",this::photo);
   row("✏️  İsim değiştir",()->open(7));
   row("Menüyü kapat",this::hide);
   row("Çıkış yap",this::leave);
+ }
+ void decorations(){
+  page("Fındık'ın görünümü");
+  row("🐹  Tüy rengi · "+Look.COLORS[Math.min(Look.COLORS.length-1,Math.max(0,data.getInt("fur",0)))],this::colors);
+  row("🎩  Şapkalar ve taçlar",()->accessory("headStyle","Baş süsü",Look.HEAD,Look.head(data)));
+  row("👓  Gözlük ve bıyık",()->accessory("faceStyle","Yüz süsü",Look.FACE,data.getInt("faceStyle",0)));
+  row("🧣  Atkı ve papyon",()->accessory("bodyStyle","Boyun süsü",Look.BODY,data.getInt("bodyStyle",0)));
+  row("Tüm süsleri çıkar",()->{data.edit().putInt("headStyle",0).putInt("faceStyle",0).putInt("bodyStyle",0).remove("hat").apply();hat="";hide();buddy.invalidate();});
+  row("Geri",this::menu);
+ }
+ void colors(){
+  page("Tüy rengini seç");int selected=data.getInt("fur",0);
+  for(int i=0;i<Look.COLORS.length;i++){final int v=i;row((selected==i?"✓  ":"")+Look.COLORS[i],()->{data.edit().putInt("fur",v).apply();hide();happy=now()+1500;buddy.invalidate();});}
+  row("Geri",this::decorations);
+ }
+ void accessory(String key,String label,String[] options,int current){
+  page(label);
+  for(int i=0;i<options.length;i++){final int v=i;row((current==i?"✓  ":"")+options[i],()->{data.edit().putInt(key,v).apply();hide();happy=now()+1500;buddy.invalidate();});}
+  row("Geri",this::decorations);
  }
  void wash(){open(6);}
  void games(){open(0);}
@@ -402,6 +420,7 @@ public class Pet extends Service {
     else if(t<eat){sprite=baby;index=food;}
     else if(sad||age()<28){sprite=baby;index=sad?8:joy?6:5;}
    }
+   int fur=data.getInt("fur",0);sprite=Look.tint(sprite,fur);
    int a=sprite.getWidth()/3,b=sprite.getHeight()/3;
    int l=index%3*a,u=index/3*b;
    float lift=leaving||walking?0:joy?(float)Math.abs(5*Math.sin(t*.011)):0;
@@ -411,10 +430,10 @@ public class Pet extends Service {
    if(walking&&left)c.scale(-1,1,62,90);
    if(t<knock&&!leaving&&!walking){
     float reach=knock-t>3450?(float)Math.sin((knock-t)*Math.PI/500):0;
-    c.drawBitmap(pleading,null,new RectF(2,31+breath-3*reach*reach,122,151),p);
+    c.drawBitmap(Look.tint(pleading,fur),null,new RectF(2,31+breath-3*reach*reach,122,151),p);
    }else if(t<fear&&!leaving){
     c.translate((float)Math.sin(t*.065)*2,-3);
-    c.drawBitmap(startled,null,new RectF(2,31,122,151),p);
+    c.drawBitmap(Look.tint(startled,fur),null,new RectF(2,31,122,151),p);
     label(c,"!",102,30,26);
    }else c.drawBitmap(sprite,new Rect(l,u,l+a,u+b-(walking&&direction==1?3:0)),new RectF(2,31+breath,122,151),p);
    if(dirty){
@@ -423,7 +442,7 @@ public class Pet extends Service {
     c.drawBitmap(soil,null,side?new RectF(2,24,118,135):new RectF(2,31,122,151),p);
     p.setAlpha(255);
    }
-   if(!leaving&&!hat.isEmpty()&&(walking||index!=4&&index!=3))label(c,hat,walking&&direction==0?84:63,(walking&&direction==0?72:52)+breath,37);
+   if(!leaving)Look.accessories(c,new RectF(2,31+breath,122,151),Look.head(data),data.getInt("faceStyle",0),data.getInt("bodyStyle",0),walking&&direction==0,walking&&direction==3);
    if(sad&&stroked>0)label(c,"❤ "+Math.min(5,stroked/1000+1)+"/5",62,26,16);
    if(!leaving){
     if(t<replyUntil){
@@ -440,3 +459,4 @@ public class Pet extends Service {
   }
  }
 }
+
