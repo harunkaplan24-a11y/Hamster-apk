@@ -27,7 +27,8 @@ jobs:
           bash tests/screen/start.sh
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Findik.apk --title "Fındık 3.0 • Egzersiz çarkı" --notes "Android 8+ • Otomatik koşu çarkı, nefeslenme ve on tur dairesel parmak hareketinde baş dönmesi. Deneme sürümü. Takip için Android 13+ ve Fındık Takip erişilebilirlik hizmeti gerekir."
+        run: gh release create "v2.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Findik.apk --title "Fındık 3.0.1 • Dairesel hareket düzeltmesi" --notes "Android 8+ • Küçük daireler ve düzensiz parmak hareketlerinde daha güvenilir baş dönmesi; tur sayacı. Deneme sürümü. Takip için Android 13+ ve Fındık Takip erişilebilirlik hizmeti gerekir."
+
 
 
 

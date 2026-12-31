@@ -403,6 +403,7 @@ public class Pet extends Service {
   removeWheel(true);h.removeCallbacks(stepAside);h.removeCallbacks(buddy.hold);
   finishChewing();following=false;walking=false;buddy.down=false;buddy.moved=true;pauseWalk();circle.reset();
   happy=fear=knock=0;dizzyUntil=now()+Rules.DIZZY_TIME;
+  android.util.Log.i("FindikGesture","DIZZY_CIRCLES_OK");
   wakeTick();
  }
  void beginExercise(long t){
@@ -699,22 +700,29 @@ public class Pet extends Service {
    }
    if(action==0){
     h.removeCallbacks(stepAside);following=false;pauseWalk();down=true;moved=false;x=e.getRawX();y=e.getRawY();
-    int[] location=new int[2];getLocationOnScreen(location);
-    circleX=location[0]+getWidth()*.5f;circleY=location[1]+getHeight()*.60f;
-    circle.reset();circle.point(now(),x,y,circleX,circleY,dp(21),dp(230));
+    // Use window-local coordinates, including batched historical samples, so a window inset
+    // or a smaller circle around the hamster's head cannot discard the entire gesture.
+    circleX=getWidth()*.5f;circleY=getHeight()*.60f;
+    circle.begin(e.getEventTime(),e.getX(),e.getY());
     h.postDelayed(hold,550);
    }else if(action==2 && down){
     int dx=(int)(e.getRawX()-x),dy=(int)(e.getRawY()-y);
-    if(moved||Math.hypot(dx,dy)>dp(6)){
+    if(moved||Math.hypot(dx,dy)>dp(3)){
      moved=true;h.removeCallbacks(hold);
      boolean canCircle=wheel==null&&!trust.wary&&lure==null&&now()>=Math.max(Math.max(eat,sick),Math.max(Math.max(sulk,fear),pantUntil));
      // Android keeps delivering this single gesture to the hamster after it leaves the small window.
      // Normal outside taps still use Follow and never enter the circle recognizer.
-     if(canCircle&&circle.point(now(),e.getRawX(),e.getRawY(),circleX,circleY,dp(21),dp(230))){beginDizzy();return true;}
+     if(canCircle){
+      float step=Math.max(1,dp(2)),span=Math.max(6,dp(10)),reach=dp(280);
+      for(int i=0;i<e.getHistorySize();i++){
+       if(circle.point(e.getHistoricalEventTime(i),e.getHistoricalX(i),e.getHistoricalY(i),circleX,circleY,step,span,reach)){beginDizzy();return true;}
+      }
+      if(circle.point(e.getEventTime(),e.getX(),e.getY(),circleX,circleY,step,span,reach)){beginDizzy();return true;}
+     }
      petting();invalidate();
     }
    }else if(action==1||action==3){
-    h.removeCallbacks(hold);circle.reset();
+    h.removeCallbacks(hold);circle.end(e.getEventTime());
     if(down&&!moved&&action==1){
      h.removeCallbacks(stepAside);
      if(now()-lastTap<350){scare();lastTap=0;}
@@ -840,6 +848,13 @@ public class Pet extends Service {
    }
    if(!leaving)Look.accessories(c,new RectF(2,31+breath,122,151),Look.head(data),data.getInt("faceStyle",0),data.getInt("bodyStyle",0),walking&&direction==0,walking&&direction==3);
    if(sad&&stroked>0)label(c,"❤ "+Math.min(5,stroked/1000+1)+"/5",62,26,16);
+   if(down&&moved&&circle.turns>0&&!leaving&&t>=fear&&t>=sick&&!trust.wary){
+    // A tiny progress arc is visible only while actually tracing completed circles.
+    p.setColor(0xc8fff5da);p.setStyle(Paint.Style.FILL);c.drawRoundRect(38,1,86,25,11,11,p);
+    label(c,circle.turns+"/10",62,17,12);
+    p.setColor(0xffc28d42);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);
+    c.drawArc(new RectF(40,3,84,23),-90,circle.turns*36,false,p);p.setStyle(Paint.Style.FILL);
+   }
    if(!leaving){
     if(t<replyUntil){
      p.setColor(0xfffff5db);c.drawRoundRect(2,1,122,28,13,13,p);label(c,"Ben tokum",62,20,16);
@@ -856,6 +871,7 @@ public class Pet extends Service {
   }
  }
 }
+
 
 
 

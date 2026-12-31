@@ -32,23 +32,55 @@ final class Rules {
   void calm(){strikes=0;lastScare=0;wary=false;hideUntil=escapeUntil=nextPeek=peekUntil=0;}
  }
  static final long FIRST_EXERCISE=45000L, REPEAT_EXERCISE=105000L, WHEEL_RUN=12500L, PANT_TIME=5200L, DIZZY_TIME=6200L;
- /** A continuous orbit gesture around the pet. Taps, back-and-forth strokes and ordinary swipes do not count. */
+ /** Recognizes closed, curving finger paths, even small or off-center ones.
+  * Each closed revolution counts once; short lifts preserve completed turns. */
  static final class CircleGesture {
-  static final double REQUIRED=Math.PI*20;
-  double angle,sweep;long last;boolean tracking;
-  void reset(){tracking=false;sweep=0;last=0;}
-  boolean point(long t,float x,float y,float cx,float cy,float minRadius,float maxRadius){
-   double dx=x-cx,dy=y-cy,r=Math.hypot(dx,dy);
-   if(r<minRadius||r>maxRadius){tracking=false;sweep=0;last=0;return false;}
+  static final int REQUIRED_TURNS=10;
+  static final long KEEP_PROGRESS=5000L;
+  int turns;long last;boolean tracking,hasHeading;
+  float x0,y0,px,py,minX,maxX,minY,maxY;
+  double heading,bend,length;
+  void reset(){turns=0;last=0;tracking=hasHeading=false;bend=length=0;}
+  void segment(long t,float x,float y){
+   tracking=true;hasHeading=false;last=t;x0=px=minX=maxX=x;y0=py=minY=maxY=y;bend=length=0;
+  }
+  void begin(long t,float x,float y){
+   if(last!=0&&(t<last||t-last>KEEP_PROGRESS))reset();
+   segment(t,x,y);
+  }
+  void end(long t){tracking=hasHeading=false;last=t;}
+  boolean point(long t,float x,float y,float cx,float cy,float step,float minSpan,float maxRadius){
+   if(last!=0&&t<last)return false; // ignore stale batched samples without erasing progress
+   if(last!=0&&t-last>KEEP_PROGRESS)reset();
+   if(Math.hypot(x-cx,y-cy)>maxRadius){tracking=false;last=t;return false;}
+   if(!tracking||t-last>1800){begin(t,x,y);return false;}
+   last=t;
+   float dx=x-px,dy=y-py;double d=Math.hypot(dx,dy);
+   if(d<step)return false;
    double a=Math.atan2(dy,dx);
-   if(!tracking||t-last>1200||t<last){tracking=true;sweep=0;angle=a;last=t;return false;}
-   double delta=a-angle;
-   while(delta>Math.PI)delta-=2*Math.PI;
-   while(delta< -Math.PI)delta+=2*Math.PI;
-   // Reject discontinuous jumps. Opposite movement subtracts from the winding.
-   if(Math.abs(delta)>Math.PI*.65){sweep=0;}else sweep+=delta;
-   angle=a;last=t;
-   if(Math.abs(sweep)>=REQUIRED-.02){reset();return true;}
+   if(hasHeading){
+    double delta=a-heading;
+    while(delta>Math.PI)delta-=2*Math.PI;
+    while(delta< -Math.PI)delta+=2*Math.PI;
+    // A straight back-and-forth stroke has a near 180-degree reversal.
+    if(Math.abs(delta)>Math.PI*.80){segment(t,px,py);}
+    else bend+=delta;
+   }
+   hasHeading=true;heading=a;length+=d;
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+   px=x;py=y;
+   float wide=Math.max(maxX-minX,maxY-minY),narrow=Math.min(maxX-minX,maxY-minY);
+   double close=Math.hypot(x-x0,y-y0);
+   // Winding of the moving finger rather than angle about a fixed screen center.
+   // Closing the path and requiring two-dimensional coverage filters linear petting.
+   if(narrow>=minSpan&&narrow>=wide*.22f&&length>=wide*1.65&&Math.abs(bend)>=5.55
+      &&close<=Math.max(step*2.7,wide*.31f)){
+    turns++;segment(t,x,y);
+    if(turns>=REQUIRED_TURNS){reset();return true;}
+   }else if(wide>=minSpan&&(length>wide*10||Math.abs(bend)>10.5)){
+    // A drifting path can start a fresh candidate without losing completed circles.
+    segment(t,x,y);
+   }
    return false;
   }
  }
@@ -83,5 +115,6 @@ final class Rules {
   return from+Math.round(progress*(to-from));
  }
 }
+
 
 

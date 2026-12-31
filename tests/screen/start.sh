@@ -97,6 +97,36 @@ for f,x,y in [('button',190,230),('blank',495,820),('redirect',220,250)]:
 assert results==[True,True,True],results
 PY
 
+# Real touchscreen gesture with Fındık Takip still enabled. This goes through the
+# emulator input pipeline (not a directly dispatched View test).
+screen_tap 360 720
+sleep 2.35
+adb exec-out screencap -p >out/circle-start.png
+python3 - <<'CIRCLE'
+from PIL import Image
+import math,subprocess,time
+im=Image.open("out/circle-start.png").convert("RGB")
+points=[(x,y) for y in range(50,1200,3) for x in range(0,720,3) if im.getpixel((x,y))[0]>165 and im.getpixel((x,y))[1]>78 and im.getpixel((x,y))[2]<159]
+assert len(points)>50
+cx,cy=[sum(z)/len(z) for z in zip(*points)]
+assert abs(cx-360)<65 and abs(cy-720)<80,(cx,cy)
+# Small circles, slightly offset toward the hamster's face, as on a real phone.
+cy-=12
+rx,ry=39,31
+def touch(k,down):
+ a=2*math.pi*k/24
+ x=round(cx+rx*math.cos(a));y=round(cy+ry*math.sin(a))
+ subprocess.run(["adb","emu","event","mouse",str(x),str(y),"0",str(down)],check=True,stdout=subprocess.DEVNULL)
+touch(0,1)
+try:
+ for k in range(1,12*24+1):
+  touch(k,1);time.sleep(.018)
+finally:touch(0,0)
+CIRCLE
+adb logcat -d -s FindikGesture:I | tail -15
+adb logcat -d -s FindikGesture:I | grep -q DIZZY_CIRCLES_OK
+echo REAL_CIRCLE_INPUT_OK
+
 # Exercise hiding, peeking and feeding, then both camera directions.
 adb shell settings put secure accessibility_enabled 0
 adb shell settings delete secure enabled_accessibility_services
@@ -106,5 +136,6 @@ adb shell am instrument -w tr.probe/.WheelTest | tee out/wheel.log
 grep -q WHEEL_SMOKE_OK out/wheel.log
 adb shell am instrument -w tr.probe/.PhotoTest | tee out/photo.log
 grep -q PHOTO_SMOKE_OK out/photo.log
+
 
 

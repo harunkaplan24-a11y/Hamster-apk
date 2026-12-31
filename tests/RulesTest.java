@@ -28,27 +28,39 @@ public class RulesTest {
   long circleTime=1800000000000L;
   for(int k=0;k<=9*32;k++){
    double a=k*Math.PI*2/32;
-   assert !circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+   assert !circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,2,10,180);
   }
   boolean dizzy=false;
   for(int k=9*32+1;k<=10*32;k++){
    double a=k*Math.PI*2/32;
-   dizzy|=circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+   dizzy|=circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,2,10,180);
   }
   assert dizzy;
   circles.reset();
   for(int k=0;k<500;k++){
    double a=Math.sin(k*.1)*.7;
-   assert !circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+   assert !circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,2,10,180);
   }
   circles.reset();dizzy=false;
   for(int k=0;k<=10*32;k++){
    double a=-k*Math.PI*2/32;
-   dizzy|=circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+   dizzy|=circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,2,10,180);
   }
   assert dizzy;
   circles.reset();
-  for(int k=0;k<100;k++)assert !circles.point(circleTime+k*100,150,100,100,100,20,180);
+  for(int k=0;k<100;k++)assert !circles.point(circleTime+k*100,150,100,100,100,2,10,180);
+  circles.reset();long clock=circleTime;boolean flexible=false;
+  for(int turn=0;turn<11&&!flexible;turn++){
+   // These little ellipses are off center, and the finger lifts in between.
+   float bx=84+turn*.7f,by=74-turn*.4f;
+   circles.begin(clock,bx+16,by);
+   for(int k=1;k<=24;k++){
+    double a=k*Math.PI*2/24;
+    flexible|=circles.point(clock+k*27,bx+16*(float)Math.cos(a),by+11*(float)Math.sin(a),100,100,1,8,180);
+   }
+   clock+=850;circles.end(clock);clock+=350;
+  }
+  assert flexible;
   java.util.Random rng=new java.util.Random(572);
   int older=-1,last=-1;
   int[] count=new int[3];
@@ -110,5 +122,6 @@ public class RulesTest {
   System.out.println("Six-hour hunger, two-hour feeding lock, recovery, random log/cactus/rabbit, jumps, speed and movement tests passed");
  }
 }
+
 
 
