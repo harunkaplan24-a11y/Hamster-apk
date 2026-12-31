@@ -147,9 +147,10 @@ public class Pet extends Service {
   }else if(!leaving && now()>=sulk)menu();
   return START_STICKY;
  }
+ int maxY(){return Math.max(dp(24),Math.min(height()-dp(38),Follow.keyboardTop)-pos.height);}
  void move(int x,int y){
   pos.x=Math.max(0,Math.min(w()-pos.width,x));
-  pos.y=leaving?y:Math.max(dp(24),Math.min(height()-pos.height-dp(38),y));
+  pos.y=leaving?y:Math.max(dp(24),Math.min(maxY(),y));
   if(buddy.isAttachedToWindow())wm.updateViewLayout(buddy,pos);
  }
  public void onConfigurationChanged(android.content.res.Configuration c){
@@ -214,7 +215,7 @@ public class Pet extends Service {
   if(!walking){
    if(!following&&t<nextWalk)return;
    x0=pos.x;y0=pos.y;
-   int maxX=Math.max(0,w()-pos.width),minY=dp(24),maxY=Math.max(minY,height()-pos.height-dp(38));
+   int maxX=Math.max(0,w()-pos.width),minY=dp(24),maxY=maxY();
    x1=following?Math.max(0,Math.min(maxX,targetX)):(int)(Math.random()*maxX);
    y1=following?Math.max(minY,Math.min(maxY,targetY)):minY+(int)(Math.random()*(maxY-minY));
    int dx=x1-x0,dy=y1-y0;
