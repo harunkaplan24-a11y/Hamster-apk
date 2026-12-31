@@ -46,7 +46,14 @@ public class Pet extends Service {
  float lureDownX,lureDownY;
  int lureStartX,lureStartY;
  long lureTouched,lureStep;
- int cry,cryStream;
+ int cry,cryStream,pant,pantStream;
+ final Rules.CircleGesture circle=new Rules.CircleGesture();
+ long dizzyUntil,pantUntil,roamMillis,lastRoamClock,nextExerciseAfter=Rules.FIRST_EXERCISE;
+ Wheel wheel;
+ WindowManager.LayoutParams wheelPos;
+ long wheelApproachAt,wheelApproachDuration,wheelRunAt,wheelRunUntil;
+ int approachX,approachY,wheelTargetX,wheelTargetY;
+
 
  float size;
  int age(){return (int)Math.max(0,(now()-born)/DAY);}
@@ -87,7 +94,7 @@ public class Pet extends Service {
  }
  void game(boolean active){
   if(!active&&!leaving)notifyPet();
-  if(active){removeLure();stopCry();finishChewing();h.removeCallbacks(stepAside);}
+  if(active){removeWheel(true);clearExerciseEffects();removeLure();stopCry();finishChewing();h.removeCallbacks(stepAside);}
   reveal();inGame=active;Follow.sync();pauseWalk();buddy.down=false;
   buddy.setVisibility(active?View.GONE:trust.hidden(now())&&!peekWindow?View.INVISIBLE:View.VISIBLE);
   dirty=data.getBoolean("dirty",false);
@@ -103,7 +110,8 @@ public class Pet extends Service {
  }
  long lastGiggle;
  void petting(){
-  if(trust.sheltering(now()))return;
+  if(trust.sheltering(now())||now()<dizzyUntil)return;
+  if(now()<pantUntil)clearExerciseEffects();
   if(trust.wary||trust.strikes>0){trust.calm();saveTrust();stopCry();}
   fear=0;happy=Math.max(now()+1700,eat+1600);knock=0;
   if(now()-lastGiggle>1900&&now()>=sick&&now()>=eat){
@@ -135,6 +143,7 @@ public class Pet extends Service {
   squeak=sounds.load(this,getResources().getIdentifier("scare","raw",getPackageName()),1);
   giggle=sounds.load(this,getResources().getIdentifier("giggle","raw",getPackageName()),1);
   cry=sounds.load(this,getResources().getIdentifier("cry","raw",getPackageName()),1);
+  pant=sounds.load(this,getResources().getIdentifier("pant","raw",getPackageName()),1);
   wm=getSystemService(WindowManager.class);
   scale=getResources().getDisplayMetrics().density;
   data=getSharedPreferences("pet",0);
@@ -177,12 +186,12 @@ public class Pet extends Service {
  }
  public void onConfigurationChanged(android.content.res.Configuration c){
   super.onConfigurationChanged(c);
-  if(buddy!=null){hide();removeLure();pauseWalk();move(pos.x,pos.y);if(peekWindow)placePeek();}
+  if(buddy!=null){removeWheel(true);clearExerciseEffects();hide();removeLure();pauseWalk();move(pos.x,pos.y);if(peekWindow)placePeek();}
  }
  void leave(){
   if(buddy==null){stopSelf();return;}
   if(leaving)return;
-  reveal();removeLure();stopCry();hide();setPeekWindow(false);buddy.setVisibility(View.VISIBLE);finishChewing();pauseWalk();leaving=true;Follow.sync();origin=pos.y;exit=now();
+  removeWheel(true);clearExerciseEffects();reveal();removeLure();stopCry();hide();setPeekWindow(false);buddy.setVisibility(View.VISIBLE);finishChewing();pauseWalk();leaving=true;Follow.sync();origin=pos.y;exit=now();
   if(voice!=null)voice.stop();
   wakeTick();
  }
@@ -193,7 +202,7 @@ public class Pet extends Service {
     &&getSystemService(PowerManager.class).isInteractive()&&!getSystemService(KeyguardManager.class).isKeyguardLocked();
  }
  void walkTo(float screenX,float screenY){
-  if(trust.sheltering(now())||peekWindow||lure!=null)return;
+  if(trust.sheltering(now())||peekWindow||lure!=null||wheel!=null||now()<dizzyUntil||now()<pantUntil)return;
   boolean wasHidden=hiding;reveal();
   if(sheet!=null||buddy.down||now()<sulk)return;
   int[] origin=new int[2];buddy.getLocationOnScreen(origin);
@@ -207,7 +216,7 @@ public class Pet extends Service {
  long fear,lastTap;
  int targetX,targetY;
  Runnable stepAside=()->{
-  if(leaving||inGame||sheet!=null||buddy==null||buddy.down||trust.sheltering(now())||lure!=null)return;
+  if(leaving||inGame||sheet!=null||buddy==null||buddy.down||trust.sheltering(now())||lure!=null||wheel!=null||now()<dizzyUntil||now()<pantUntil)return;
   finishChewing();
   targetX=pos.x+pos.width/2<w()/2?w()-pos.width:0;
   targetY=pos.y;
@@ -216,7 +225,7 @@ public class Pet extends Service {
  };
  void scare(){
   if(trust.sheltering(now())||lure!=null||leaving)return;
-  finishChewing();h.removeCallbacks(stepAside);hide();reveal();
+  removeWheel(true);clearExerciseEffects();finishChewing();h.removeCallbacks(stepAside);hide();reveal();
   long t=now();happy=knock=0;following=false;pauseWalk();
   shelterRight=pos.x+pos.width/2>=w()/2;
   int edge=shelterRight?w()-pos.width:0;
@@ -375,6 +384,134 @@ public class Pet extends Service {
   hiding=false;hideUntil=0;nextHide=SystemClock.uptimeMillis()+90000+(long)(Math.random()*90000);
   buddy.setVisibility(View.VISIBLE);pauseWalk();
  }
+ boolean exerciseReady(long t){
+  return buddy!=null&&!leaving&&!inGame&&!hiding&&!peekWindow&&!trust.wary&&!trust.sheltering(t)&&lure==null
+    &&sheet==null&&!buddy.down&&interactive()&&!hungry()&&t>=Math.max(Math.max(sick,eat),
+      Math.max(Math.max(knock,sulk),Math.max(Math.max(fear,happy),Math.max(pantUntil,dizzyUntil))));
+ }
+ void trackExercise(long t,long clock){
+  long dt=lastRoamClock==0?0:Math.max(0,Math.min(250,clock-lastRoamClock));lastRoamClock=clock;
+  if(wheel==null&&exerciseReady(t)&&walking&&!following)roamMillis+=dt;
+ }
+ void clearExerciseEffects(){
+  if(pantStream!=0){sounds.stop(pantStream);pantStream=0;}
+  pantUntil=dizzyUntil=0;circle.reset();
+ }
+ void beginDizzy(){
+  if(buddy==null||!buddy.down||wheel!=null||leaving||inGame||trust.wary||trust.sheltering(now())||lure!=null||sheet!=null||now()<Math.max(Math.max(sick,eat),Math.max(sulk,pantUntil)))return;
+  if(now()<dizzyUntil)return;
+  removeWheel(true);h.removeCallbacks(stepAside);h.removeCallbacks(buddy.hold);
+  finishChewing();following=false;walking=false;buddy.down=false;buddy.moved=true;pauseWalk();circle.reset();
+  happy=fear=knock=0;dizzyUntil=now()+Rules.DIZZY_TIME;
+  wakeTick();
+ }
+ void beginExercise(long t){
+  if(wheel!=null||!exerciseReady(t))return;
+  wheel=new Wheel();int edge=Math.min(dp(138),w()-dp(24));
+  if(edge<dp(88)){wheel=null;roamMillis=0;return;}
+  wheelPos=new WindowManager.LayoutParams(edge,edge,TYPE_APPLICATION_OVERLAY,FLAG_NOT_FOCUSABLE|FLAG_NOT_TOUCHABLE|FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
+  wheelPos.gravity=Gravity.TOP|Gravity.LEFT;
+  wheelPos.x=Math.max(0,w()-edge-dp(9));wheelPos.y=dp(32);
+  // A non-touchable, partly transparent overlay stays below Android's obscuring-opacity limit.
+  // Unlike the pet's own small touch surface, the wheel does not consume app touches.
+  wheelPos.alpha=.76f;
+  try{wm.addView(wheel,wheelPos);}catch(RuntimeException e){wheel=null;wheelPos=null;roamMillis=0;return;}
+  roamMillis=0;nextExerciseAfter=Rules.REPEAT_EXERCISE;circle.reset();
+  h.removeCallbacks(stepAside);finishChewing();happy=fear=knock=0;
+  approachX=pos.x;approachY=pos.y;
+  wheelTargetX=Math.max(0,Math.min(w()-pos.width,wheelPos.x+(edge-pos.width)/2));
+  wheelTargetY=Math.max(dp(24),Math.min(maxY(),wheelPos.y+edge-pos.height+dp(12)));
+  int dx=wheelTargetX-approachX,dy=wheelTargetY-approachY;
+  double distance=Math.hypot(dx,dy);
+  wheelApproachAt=SystemClock.uptimeMillis();
+  wheelApproachDuration=Math.max(450,Math.round(distance*1000/dp(150)));
+  direction=Math.abs(dy)<Math.abs(dx)*.55?0:dy<0?3:Math.abs(dx)<dy*.4?2:1;
+  left=dx<0;following=false;walking=true;walkStart=wheelApproachAt;wheelRunAt=wheelRunUntil=0;
+  wakeTick();
+ }
+ void removeWheel(boolean restore){
+  Wheel old=wheel;wheel=null;wheelRunUntil=wheelRunAt=0;wheelPos=null;
+  if(old!=null){
+   if(old.isAttachedToWindow())try{wm.removeView(old);}catch(RuntimeException ignored){}
+   following=walking=false;pauseWalk();
+   if(restore&&buddy!=null&&!inGame&&!trust.hidden(now()))buddy.setVisibility(View.VISIBLE);
+  }
+ }
+ void finishExercise(long t){
+  if(wheel==null)return;
+  int x=wheelTargetX,y=wheelPos.y+wheelPos.height-dp(28);
+  removeWheel(true);move(x,y);pauseWalk();
+  pantUntil=t+Rules.PANT_TIME;happy=knock=fear=0;
+  pantStream=sounds.play(pant,.34f,.34f,1,0,1.24f);
+  nextHide=SystemClock.uptimeMillis()+90000;
+  wakeTick();
+ }
+ boolean exerciseTick(long t){
+  if(wheel!=null){
+   if(!interactive()||inGame||leaving||trust.sheltering(t)||sheet!=null||buddy.down||hungry()||t<sick||Follow.keyboardTop!=Integer.MAX_VALUE&&Follow.keyboardTop<wheelPos.y+wheelPos.height){
+    removeWheel(true);h.postDelayed(tick,150);return true;
+   }
+   if(wheelRunUntil==0){
+    float f=Math.min(1f,(SystemClock.uptimeMillis()-wheelApproachAt)/(float)wheelApproachDuration);
+    move(Rules.coordinate(approachX,wheelTargetX,f),Rules.coordinate(approachY,wheelTargetY,f));
+    buddy.invalidate();
+    if(f>=1){walking=false;buddy.setVisibility(View.INVISIBLE);wheelRunAt=t;wheelRunUntil=t+Rules.WHEEL_RUN;}
+   }else if(t>=wheelRunUntil){finishExercise(t);return true;}
+   wheel.invalidate();h.postDelayed(tick,32);return true;
+  }
+  if(pantUntil!=0&&(!interactive()||t>=pantUntil)){
+   if(pantStream!=0){sounds.stop(pantStream);pantStream=0;}
+   pantUntil=0;pauseWalk();
+  }
+  if(dizzyUntil!=0&&(!interactive()||t>=dizzyUntil)){dizzyUntil=0;pauseWalk();}
+  if(t<pantUntil||t<dizzyUntil){following=walking=false;buddy.invalidate();h.postDelayed(tick,40);return true;}
+  return false;
+ }
+ /** Passive wheel, drawn with shaded frame and rotating running surface; no touch listener. */
+ class Wheel extends View {
+  final Paint q=new Paint(3);
+  Wheel(){super(Pet.this);setContentDescription("Fındık'ın egzersiz çarkı");setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+  void fill(int color){q.setShader(null);q.setStyle(Paint.Style.FILL);q.setColor(color);}
+  void ring(Canvas c,float radius,int color,float stroke){
+   q.setShader(null);q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(stroke);q.setColor(color);c.drawCircle(69,66,radius,q);q.setStyle(Paint.Style.FILL);
+  }
+  protected void onDraw(Canvas c){
+   c.scale(getWidth()/138f,getHeight()/138f);long t=now();boolean running=wheelRunUntil>0;
+   float spin=running?(t-wheelRunAt)*.34f%360:0;
+   fill(0x44312e2a);c.drawOval(17,126,121,137,q);
+   q.setShader(new LinearGradient(0,112,0,132,0xffd6ba89,0xff99764c,Shader.TileMode.CLAMP));q.setStyle(Paint.Style.FILL);
+   c.drawRoundRect(17,123,121,132,4,4,q);q.setShader(null);
+   fill(0xff527c79);c.drawRoundRect(25,90,35,124,4,4,q);c.drawRoundRect(103,90,113,124,4,4,q);
+   // Rear rim and axle, with enough depth to look like a little physical running wheel.
+   fill(0xff3f6565);c.drawCircle(72,64,59,q);
+   q.setShader(new RadialGradient(57,45,76,new int[]{0xffdae9df,0xff9dbfba,0xff557d7b},null,Shader.TileMode.CLAMP));c.drawCircle(69,66,55,q);q.setShader(null);
+   c.save();Path inside=new Path();inside.addCircle(69,66,51,Path.Direction.CW);c.clipPath(inside);
+   c.rotate(spin,69,66);
+   for(int i=0;i<16;i++){
+    c.save();c.rotate(i*22.5f,69,66);
+    fill(i%2==0?0x55608f8b:0x38604740);c.drawRoundRect(66,15,72,38,3,3,q);
+    c.restore();
+   }
+   q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(3);q.setColor(0x44729a93);
+   for(int i=0;i<6;i++){double a=i*Math.PI/3;c.drawLine(69,66,69+(float)Math.cos(a)*49,66+(float)Math.sin(a)*49,q);}
+   c.restore();fill(0xff7d9f97);c.drawCircle(69,66,8,q);fill(0xffc5d9ce);c.drawCircle(69,66,4,q);
+   if(running){
+    c.save();c.clipPath(inside);
+    Bitmap b=Look.tint(buddy.steps,data.getInt("fur",0));int a=b.getWidth()/3,h=b.getHeight()/3;
+    int frame=(int)((t-wheelRunAt)/76%4);if(frame==3)frame=1;
+    float bob=(float)Math.sin((t-wheelRunAt)*.028)*.95f;
+    RectF animal=new RectF(29,42+bob,112,125+bob);
+    fill(0x382d3633);c.drawOval(43,111,102,121,q);
+    fill(0xffffffff);c.drawBitmap(b,new Rect(frame*a,0,frame*a+a,h),animal,q);
+    Look.accessories(c,animal,Look.head(data),data.getInt("faceStyle",0),data.getInt("bodyStyle",0),true,false);
+    c.restore();
+   }
+   ring(c,55,0xff4b7776,9);ring(c,55,0xff83b1a6,5);ring(c,58,0xffd1e2d7,1.4f);
+   q.setStyle(Paint.Style.STROKE);q.setStrokeCap(Paint.Cap.ROUND);q.setStrokeWidth(2.4f);
+   for(int i=0;i<12;i++){float a=spin+i*30;q.setColor(i%2==0?0xffdae7d9:0xff597f78);c.drawArc(new RectF(14,11,124,121),a,10,false,q);}
+   q.setStyle(Paint.Style.FILL);
+  }
+ }
  boolean walking,left;
  long nextWalk,walkStart,duration;
  int x0,y0,x1,y1,direction;
@@ -405,7 +542,7 @@ public class Pet extends Service {
  }
  Runnable tick=new Runnable(){ public void run(){
   if(!Settings.canDrawOverlays(Pet.this)){stopSelf();return;}
-  long t=now();
+  long t=now();long clock=SystemClock.uptimeMillis();trackExercise(t,clock);
   if(chewStream!=0&&(t>=eat||!getSystemService(PowerManager.class).isInteractive()))finishChewing();
   if(sick!=0&&t>=sick){
    sick=0;data.edit().remove("sick").apply();
@@ -416,7 +553,9 @@ public class Pet extends Service {
   if(!leaving&&inGame){h.postDelayed(this,500);return;}
   if(!leaving&&shelterTick(t))return;
   if(!leaving&&lure!=null){lureTick(t);return;}
-  long clock=SystemClock.uptimeMillis();
+  if(!leaving&&exerciseTick(t))return;
+  if(!leaving&&roamMillis>=nextExerciseAfter&&exerciseReady(t)){beginExercise(t);if(wheel!=null)return;}
+
   if(hiding){
    if(clock>=hideUntil||hungry()&&t>=alert||sheet!=null){reveal();move(Math.random()<.5?0:w()-pos.width,dp(24)+(int)(Math.random()*Math.max(1,height()-pos.height-dp(62))));}
    else {h.postDelayed(this,180);return;}
@@ -447,7 +586,7 @@ public class Pet extends Service {
  }};
  public void onDestroy(){
   if(buddy!=null)buddy.removeCallbacks(tick);
-  live=null;Follow.sync();h.removeCallbacksAndMessages(null);hide();removeLure();stopCry();
+  live=null;Follow.sync();h.removeCallbacksAndMessages(null);hide();removeWheel(false);clearExerciseEffects();removeLure();stopCry();
   if(buddy!=null && buddy.isAttachedToWindow())wm.removeView(buddy);
   if(voice!=null){voice.shutdown();voice=null;}
   sounds.release();if(tone!=null)tone.release();
@@ -477,7 +616,7 @@ public class Pet extends Service {
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);list.addView(b,lp);return b;
  }
  void menu(){
-  h.removeCallbacks(stepAside);pauseWalk();knock=0;
+  removeWheel(true);clearExerciseEffects();h.removeCallbacks(stepAside);pauseWalk();knock=0;
   if(trust.sheltering(now())||peekWindow){if(!trust.escaping(now()))timidMenu();return;}
   if(lure!=null){page("Yem hazır");row("Yemi kaldır",()->{removeLure();hide();Follow.sync();wakeTick();});row("Menüyü kapat",this::hide);row("Çıkış yap",this::leave);return;}
   page((age()<28?"Bebek ":"")+name()+"  •  "+(age()+1)+". gün  •  "+weight+" g\n"+(now()<sick?"Midem bulanıyor":now()<fullUntil?"Tokum • "+((fullUntil-now()+59999)/60000)+" dk":hungry()?"Acıktım":"Tokum")+(dirty?"  •  Kirliyim":""));
@@ -529,14 +668,15 @@ public class Pet extends Service {
   Bitmap frames=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("frames","drawable",getPackageName()));
   Bitmap pleading=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("pleading","drawable",getPackageName()));
   Bitmap startled=BitmapFactory.decodeResource(getResources(),getResources().getIdentifier("startled","drawable",getPackageName()));
-  float x,y,strokeX,strokeY;
+  float x,y,strokeX,strokeY,circleX,circleY;
   long stroked,lastStroke;
   boolean moved,down;
   Runnable hold=()->{if(down&&!moved&&!leaving&&now()>sulk){down=false;performHapticFeedback(0);menu();}};
   Buddy(){super(Pet.this);setContentDescription("Fındık, menü için basılı tut");p.setTextAlign(Paint.Align.CENTER);}
   public boolean onTouchEvent(MotionEvent e){
    int action=e.getActionMasked();
-   if(leaving||sheet!=null||trust.escaping(now()))return true;
+   if(leaving||sheet!=null||trust.escaping(now())||now()<dizzyUntil)return true;
+   if(action==MotionEvent.ACTION_DOWN&&wheel!=null)removeWheel(true);
    if(trust.hidden(now())||peekWindow){
     if(!peekWindow)return false;
     if(action==MotionEvent.ACTION_DOWN){down=true;moved=false;x=e.getRawX();y=e.getRawY();h.postDelayed(hold,550);}
@@ -559,15 +699,22 @@ public class Pet extends Service {
    }
    if(action==0){
     h.removeCallbacks(stepAside);following=false;pauseWalk();down=true;moved=false;x=e.getRawX();y=e.getRawY();
+    int[] location=new int[2];getLocationOnScreen(location);
+    circleX=location[0]+getWidth()*.5f;circleY=location[1]+getHeight()*.60f;
+    circle.reset();circle.point(now(),x,y,circleX,circleY,dp(21),dp(230));
     h.postDelayed(hold,550);
    }else if(action==2 && down){
     int dx=(int)(e.getRawX()-x),dy=(int)(e.getRawY()-y);
     if(moved||Math.hypot(dx,dy)>dp(6)){
      moved=true;h.removeCallbacks(hold);
+     boolean canCircle=wheel==null&&!trust.wary&&lure==null&&now()>=Math.max(Math.max(eat,sick),Math.max(Math.max(sulk,fear),pantUntil));
+     // Android keeps delivering this single gesture to the hamster after it leaves the small window.
+     // Normal outside taps still use Follow and never enter the circle recognizer.
+     if(canCircle&&circle.point(now(),e.getRawX(),e.getRawY(),circleX,circleY,dp(21),dp(230))){beginDizzy();return true;}
      petting();invalidate();
     }
    }else if(action==1||action==3){
-    h.removeCallbacks(hold);
+    h.removeCallbacks(hold);circle.reset();
     if(down&&!moved&&action==1){
      h.removeCallbacks(stepAside);
      if(now()-lastTap<350){scare();lastTap=0;}
@@ -608,9 +755,48 @@ public class Pet extends Service {
    c.restore();
    if(t<replyUntil){p.setColor(0xfffff5db);c.drawRoundRect(0,51,53,75,7,7,p);label(c,"Tokum",26,66,11);}
   }
+  void spiral(Canvas c,float x,float y,long t){
+   Paint a=new Paint(3);a.setColor(0xfff9eeda);c.drawCircle(x,y,9.6f,a);
+   a.setColor(0xff523738);a.setStyle(Paint.Style.STROKE);a.setStrokeWidth(1.9f);a.setStrokeCap(Paint.Cap.ROUND);
+   Path line=new Path();double spin=t*.013;
+   for(int i=0;i<=82;i++){float r=.6f+i*.103f;double angle=spin+i*.22;float xx=x+r*(float)Math.cos(angle),yy=y+r*(float)Math.sin(angle);if(i==0)line.moveTo(xx,yy);else line.lineTo(xx,yy);}
+   c.drawPath(line,a);
+  }
+  void star(Canvas c,float x,float y,float radius){
+   Paint a=new Paint(3);a.setColor(0xffffd56a);Path s=new Path();
+   for(int i=0;i<10;i++){double angle=i*Math.PI/5-Math.PI/2;float r=i%2==0?radius:radius*.42f;float px=x+r*(float)Math.cos(angle),py=y+r*(float)Math.sin(angle);if(i==0)s.moveTo(px,py);else s.lineTo(px,py);}s.close();c.drawPath(s,a);
+   a.setColor(0xff9e7032);a.setStyle(Paint.Style.STROKE);a.setStrokeWidth(.8f);c.drawPath(s,a);
+  }
+  void drawAfterExercise(Canvas c,long t,boolean dizzy){
+   int fur=data.getInt("fur",0);c.save();
+   p.setColor(0xffffffff);p.setStyle(Paint.Style.FILL);
+   RectF area=new RectF(2,31,122,151);
+   if(dizzy){
+    c.rotate((float)(Math.sin(t*.010)*6),62,110);
+    c.drawBitmap(Look.tint(startled,fur),null,area,p);
+   }else{
+    float pulse=(float)Math.sin(t*.018);float stretch=1+.035f*pulse;
+    c.scale(1-.011f*pulse,stretch,62,148);
+    Bitmap b=Look.tint(baby,fur);int a=b.getWidth()/3,h=b.getHeight()/3,n=pulse>-.25?7:5;
+    c.drawBitmap(b,new Rect(n%3*a,n/3*h,(n%3+1)*a,(n/3+1)*h),area,p);
+   }
+   if(dirty)c.drawBitmap(soil,null,area,p);
+   Look.accessories(c,area,Look.head(data),data.getInt("faceStyle",0),data.getInt("bodyStyle",0),false,false);
+   if(dizzy){spiral(c,47,63,t);spiral(c,77,63,t);}
+   c.restore();
+   Paint a=new Paint(3);a.setStyle(Paint.Style.STROKE);a.setStrokeWidth(2);a.setStrokeCap(Paint.Cap.ROUND);
+   if(dizzy){
+    a.setColor(0xffe7a949);float phase=t*.24f%360;
+    c.drawArc(new RectF(26,8,98,29),phase,145,false,a);c.drawArc(new RectF(26,8,98,29),phase+180,145,false,a);
+    for(int k=0;k<3;k++){double angle=(phase+120*k)*Math.PI/180;star(c,62+34*(float)Math.cos(angle),18+12*(float)Math.sin(angle),5.3f);}
+   }else{
+    for(int k=0;k<3;k++){float f=((t/10+k*24)%70)/70f;a.setColor(Color.argb((int)(155*(1-f)),152,207,222));float x=82+22*f,y=81-3*k-6*f;c.drawArc(new RectF(x,y,x+8+4*f,y+7),-68,135,false,a);}
+   }
+  }
   protected void onDraw(Canvas c){
    c.scale(scale*size,scale*size);long t=now();
    if(peekWindow){drawPeek(c,t);return;}
+   if(!leaving&&(t<dizzyUntil||t<pantUntil)){drawAfterExercise(c,t,t<dizzyUntil);return;}
    boolean sad=t<sulk||hungry(), joy=t<happy&&!sad&&!trust.wary;
    boolean fleeing=trust.escaping(t)&&!leaving;
    int phase=(int)((t-exit)/120%4);
@@ -670,5 +856,6 @@ public class Pet extends Service {
   }
  }
 }
+
 
 

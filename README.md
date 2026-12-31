@@ -6,6 +6,7 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 
 - Menü için basılı tut. İsim değiştir seçeneği hamsterın adını değiştirir.
 - Okşamak için başını sıvazla. Hızlı çift dokunuş ürkütür. 12 saniye içinde birbirini izleyen üç korkutmada gözyaşları ve ince ağlama sesiyle en yakın ekran kenarına kaçar. Beş dakika saklanır; yaklaşık 18 saniyede bir kısa süre kafasının ucunu gösterir. Kafası görünürken basılı tutup Yem ver seçeneğini seçebilir, çekirdeği parmağınla sürükleyip bırakabilirsin. Ürkekçe yeme yürür ve yer. Süre dolunca da korkarak çıkar; okşayınca yeniden neşelenir. Saklanırken normal telefon dokunuşlarından etkilenmez.
+- Fındık yeterince gezindikten sonra ekranın sağ üstünde bir egzersiz çarkı görünür. Fındık kendiliğinden çarka yürür, yaklaşık 12 saniye koşar. Sonra çark kaybolur; Fındık yaklaşık 5 saniye nefes nefese kalır. Çark telefon dokunuşlarını engellemez. Parmağını Fındık’ın üzerinde başlatıp kaldırmadan çevresinde yaklaşık on tam daire çizdiğinde, yalnızca gezinme modunda başı döner. Gözlerinde dönen spiraller ve başının üzerinde yıldızlar görünür. Normal tıklamalar ve okşamalar baş dönmesini tetiklemez.
 - Fındık serbestçe dolaşır ve üç saniyelik molalar verir. Küçük penceresi dışında dokunuşlar doğrudan açık uygulamaya gider. Önüne gelirse tek dokunuşla karşı kenara gönderebilirsin. Hızlı çift dokunuşta ürküp ince bir ses çıkarır.
 - Orman koşusunda engeller otomatik gelir. Kütük, kaktüs ve tavşan karışık gelir. Aynı engel en fazla iki kez üst üste çıkar. Kuşlar arka planda uçar. Tur sona erince kısa bir ses çalar. Tek dokunuş kısa, 310 ms içinde çift dokunuş uzun atlayıştır.
 - Yemekten vazgeçersen bir dakika küser. Beş saniye okşayarak barışabilirsin. Bir saatte üç öğünden sonra dördüncü denemede 5 saniye dinlenir. Mide bulantısı toplam 30 saniyede geçer. Bulantı başladığı andan itibaren iki saat yemek yemez. Besle seçeneğinde “Ben tokum” yazısı sessizce görünür.
@@ -21,5 +22,6 @@ Android 8 ve üzeri. Deneme derlemeleri farklı anahtarlarla imzalanır. Önceki
 Başlangıç ekranındaki Fındık Takip düğmesinden açıklamayı okuyup kabul edersen Android erişilebilirlik ayarlarına gidebilirsin. Fındık Takip hizmetini etkinleştirip uygulamaya dön ve Başlat'a dokun. Hizmeti aynı ayarlardan kapatabilirsin.
 
 Dokunuşun başladığı konum, simge, düğme veya boş alan ayrımı yapılmadan hedef olur. Aynı hareket açık uygulamaya iletilir. Takip için pencere içeriğine erişilmez ve dokunuş geçmişi kaydedilmez. Fındık’ın küçük penceresine doğrudan dokunursan yalnızca Fındık tepki verir. Menü açıkken, küstüğünde, mini oyunlarda veya ekran kilitliyken takip duraklar. Başka bir dokunarak keşfetme hizmeti etkinse takip başlamaz. Bildirimde takip durumunu kontrol edebilirsin.
+
 
 

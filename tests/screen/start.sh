@@ -2,7 +2,7 @@ set -eux
 export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 jar="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p out/probe
-javac -source 8 -target 8 -classpath "$jar" -d out/probe tests/screen/Probe.java tests/screen/PhotoTest.java tests/screen/FearTest.java
+javac -source 8 -target 8 -classpath "$jar" -d out/probe tests/screen/Probe.java tests/screen/PhotoTest.java tests/screen/FearTest.java tests/screen/WheelTest.java
 d8 --min-api 26 --lib "$jar" --output out/probe out/probe/tr/probe/*.class
 aapt2 link -I "$jar" --manifest tests/screen/AndroidManifest.xml -o out/probe.apk
 (cd out/probe && zip ../probe.apk classes.dex)
@@ -102,6 +102,9 @@ adb shell settings put secure accessibility_enabled 0
 adb shell settings delete secure enabled_accessibility_services
 adb shell am instrument -w tr.probe/.FearTest | tee out/fear.log
 grep -q FEAR_SMOKE_OK out/fear.log
+adb shell am instrument -w tr.probe/.WheelTest | tee out/wheel.log
+grep -q WHEEL_SMOKE_OK out/wheel.log
 adb shell am instrument -w tr.probe/.PhotoTest | tee out/photo.log
 grep -q PHOTO_SMOKE_OK out/photo.log
+
 

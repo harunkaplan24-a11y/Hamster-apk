@@ -24,6 +24,31 @@ public class RulesTest {
   trust.calm();
   assert !trust.scare(moment+320000,1000);trust.calm();
   assert !trust.scare(moment+321000,1000)&&trust.strikes==1;
+  Rules.CircleGesture circles=new Rules.CircleGesture();
+  long circleTime=1800000000000L;
+  for(int k=0;k<=9*32;k++){
+   double a=k*Math.PI*2/32;
+   assert !circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+  }
+  boolean dizzy=false;
+  for(int k=9*32+1;k<=10*32;k++){
+   double a=k*Math.PI*2/32;
+   dizzy|=circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+  }
+  assert dizzy;
+  circles.reset();
+  for(int k=0;k<500;k++){
+   double a=Math.sin(k*.1)*.7;
+   assert !circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+  }
+  circles.reset();dizzy=false;
+  for(int k=0;k<=10*32;k++){
+   double a=-k*Math.PI*2/32;
+   dizzy|=circles.point(circleTime+k*21,100+50*(float)Math.cos(a),100+50*(float)Math.sin(a),100,100,20,180);
+  }
+  assert dizzy;
+  circles.reset();
+  for(int k=0;k<100;k++)assert !circles.point(circleTime+k*100,150,100,100,100,20,180);
   java.util.Random rng=new java.util.Random(572);
   int older=-1,last=-1;
   int[] count=new int[3];
@@ -85,4 +110,5 @@ public class RulesTest {
   System.out.println("Six-hour hunger, two-hour feeding lock, recovery, random log/cactus/rabbit, jumps, speed and movement tests passed");
  }
 }
+
 
