@@ -28,7 +28,7 @@ public final class Follow extends AccessibilityService {
   if(Build.VERSION.SDK_INT<33||live==null)return;
   live.keyboard();
   Pet pet=Pet.live;
-  boolean needed=pet!=null&&pet.readyToFollow();
+  boolean needed=pet!=null&&pet.readyToFollow()&&keyboardTop==Integer.MAX_VALUE;
   if(needed && live.session==null){
    if(live.getSystemService(AccessibilityManager.class).isTouchExplorationEnabled())return;
    live.session=new Session(live);
@@ -41,7 +41,7 @@ public final class Follow extends AccessibilityService {
  }
  public boolean onUnbind(Intent i){live=null;stopFollowing();return super.onUnbind(i);}
  public void onDestroy(){live=null;stopFollowing();super.onDestroy();}
- public void onAccessibilityEvent(AccessibilityEvent e){keyboard();}
+ public void onAccessibilityEvent(AccessibilityEvent e){sync();}
  public void onInterrupt(){}
  private static final class Session implements TouchInteractionController.Callback {
   private final Follow service;
