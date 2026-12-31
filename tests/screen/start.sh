@@ -99,6 +99,6 @@ PY
 
 # Exercise both camera directions and gallery writes in the same emulator.
 adb shell settings put secure accessibility_enabled 0
-adb shell settings put secure enabled_accessibility_services ""
+adb shell settings delete secure enabled_accessibility_services
 adb shell am instrument -w tr.probe/.PhotoTest | tee out/photo.log
 grep -q PHOTO_SMOKE_OK out/photo.log
