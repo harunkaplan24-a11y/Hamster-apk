@@ -55,7 +55,7 @@ public class Pet extends Service {
     data.edit().putLong("sick",sick).putLong("fullUntil",fullUntil).putLong("window",mealWindow).putInt("portions",0).apply();
    hide();wakeTick();return;
   }
-  food=choice;fed=t;eat=fed+3100;alert=0;portions++;
+  food=choice;fed=t;eat=fed+3100;happy=eat+3000;knock=0;alert=0;portions++;
   SharedPreferences.Editor e=data.edit().putLong("fed",fed).putLong("alert",0)
    .putLong("window",mealWindow).putInt("portions",portions);
   if(age()>data.getInt("gainDay",0)){
@@ -261,8 +261,6 @@ public class Pet extends Service {
   }else if(getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked() && sheet==null && !buddy.down && t>sulk && hungry() && t>=alert){
    following=false;happy=fear=0;h.removeCallbacks(stepAside);pauseWalk();move((w()-pos.width)/2,(height()-pos.height)/2);
    knock=t+5000;alert=t+Rules.HUNGER_INTERVAL;data.edit().putLong("alert",alert).apply();
-   for(int d:new int[]{200,700,1200}) h.postDelayed(()->{if(!leaving && now()<knock && tone!=null)tone.startTone(ToneGenerator.TONE_PROP_BEEP,72);},d);
-   h.postDelayed(()->{if(speak && !leaving && now()<knock)voice.speak("Ben acıktım!",TextToSpeech.QUEUE_FLUSH,null,"food");},1500);
   }
   if(!leaving){
    if(buddy.down||sheet!=null||(!following&&(t<replyUntil||t<fear||t<sulk||t<eat||Rules.resting(t,sick)||t<happy||t<knock))||
@@ -388,7 +386,7 @@ public class Pet extends Service {
   }
   protected void onDraw(Canvas c){
    c.scale(scale*size,scale*size);long t=now();
-   boolean sad=t<sulk, joy=t<happy&&!sad;
+   boolean sad=t<sulk||hungry(), joy=t<happy&&!sad;
    int phase=(int)((t-exit)/120%4);
    int index=leaving?new int[]{6,7,8,7}[phase]:sad?2:t<eat?5:t<knock?(knock-t>3400?((knock-t)%500<330?4:3):4):joy?1:0;
    Bitmap sprite=frames;
@@ -401,7 +399,7 @@ public class Pet extends Service {
    if(!walking&&!leaving&&t>=knock){
     if(t<sick&&(Rules.resting(t,sick)||t%4000<900)){sprite=baby;index=4;}
     else if(t<eat){sprite=baby;index=food;}
-    else if(age()<28){sprite=baby;index=sad?8:joy?6:5;}
+    else if(sad||age()<28){sprite=baby;index=sad?8:joy?6:5;}
    }
    int a=sprite.getWidth()/3,b=sprite.getHeight()/3;
    int l=index%3*a,u=index/3*b;
@@ -426,11 +424,11 @@ public class Pet extends Service {
    }
    if(!leaving&&!hat.isEmpty()&&(walking||index!=4&&index!=3))label(c,hat,walking&&direction==0?84:63,(walking&&direction==0?72:52)+breath,37);
    if(sad&&stroked>0)label(c,"❤ "+Math.min(5,stroked/1000+1)+"/5",62,26,16);
-   if(!leaving && !sad){
+   if(!leaving){
     if(t<replyUntil){
      p.setColor(0xfffff5db);c.drawRoundRect(2,1,122,28,13,13,p);label(c,"Ben tokum",62,20,16);
     }else if(t<sick)label(c,"🤢 "+((sick-t+999)/1000)+" sn",62,25,16);
-    else if(t<knock){
+    else if(hungry()){
      p.setColor(0xfffff5db);c.drawRoundRect(2,1,122,28,13,13,p);label(c,"Ben acıktım!",62,20,15);
      if(knock-t>3450){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xbaffffff);c.drawCircle(96,94,12+(t%500)/32f,p);p.setStyle(Paint.Style.FILL);}
     }else if(joy){
