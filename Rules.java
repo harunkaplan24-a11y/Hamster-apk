@@ -1,6 +1,36 @@
 package tr.findik;
 
 final class Rules {
+ static final long SCARE_CHAIN=12000L, SHELTER_TIME=5*60000L, PEEK_INTERVAL=18000L, PEEK_TIME=4200L;
+ /** Time-driven fear state. All timestamps use wall-clock milliseconds so hiding survives restarts. */
+ static final class Trust {
+  int strikes;long lastScare,escapeUntil,hideUntil,nextPeek,peekUntil;
+  boolean wary;
+  boolean escaping(long t){return escapeUntil>t;}
+  boolean hidden(long t){return hideUntil>t&&!escaping(t);}
+  boolean sheltering(long t){return hideUntil>t;}
+  boolean scare(long t,long escapeDuration){
+   if(sheltering(t))return false;
+   if(lastScare==0||t-lastScare>SCARE_CHAIN||t<lastScare)strikes=0;
+   lastScare=t;
+   if(++strikes<3)return false;
+   strikes=0;lastScare=0;wary=true;
+   escapeUntil=t+escapeDuration;hideUntil=escapeUntil+SHELTER_TIME;
+   nextPeek=escapeUntil+12000;peekUntil=0;
+   return true;
+  }
+  boolean peek(long t){
+   if(!hidden(t))return false;
+   if(t>=nextPeek){peekUntil=t+PEEK_TIME;nextPeek=t+PEEK_INTERVAL;}
+   return t<peekUntil;
+  }
+  void restore(long t,long until,boolean wasWary){
+   wary=wasWary||until!=0;hideUntil=Math.min(t+SHELTER_TIME,until);
+   escapeUntil=0;nextPeek=t+6000;peekUntil=0;
+  }
+  void emerge(){hideUntil=escapeUntil=nextPeek=peekUntil=0;wary=true;}
+  void calm(){strikes=0;lastScare=0;wary=false;hideUntil=escapeUntil=nextPeek=peekUntil=0;}
+ }
  static final long HUNGER_INTERVAL=6*3600000L;
  static boolean hungry(long now,long fed,long fullUntil){
   return now>=fullUntil&&now-fed>=HUNGER_INTERVAL;
@@ -32,3 +62,4 @@ final class Rules {
   return from+Math.round(progress*(to-from));
  }
 }
+

@@ -2,6 +2,28 @@ package tr.findik;
 
 public class RulesTest {
  public static void main(String[] args){
+  Rules.Trust trust=new Rules.Trust();
+  long moment=1700000000000L;
+  assert !trust.scare(moment,1000);
+  assert !trust.scare(moment+1000,1000);
+  assert !trust.scare(moment+14000,1000); // consecutive chain expired
+  assert !trust.scare(moment+15000,1000);
+  assert trust.scare(moment+16000,1000);
+  assert trust.escaping(moment+16500)&&trust.wary;
+  assert trust.hidden(moment+17000)&&!trust.peek(moment+17000);
+  assert trust.hideUntil==moment+17000+300000;
+  assert trust.peek(moment+29000);
+  assert !trust.peek(moment+29000+Rules.PEEK_TIME);
+  assert trust.peek(moment+29000+Rules.PEEK_INTERVAL);
+  assert trust.hidden(trust.hideUntil-1);
+  assert !trust.hidden(trust.hideUntil);
+  Rules.Trust restored=new Rules.Trust();restored.restore(moment+18000,trust.hideUntil,true);
+  assert restored.hidden(moment+18000)&&restored.wary;
+  restored.emerge();assert !restored.sheltering(moment+18000)&&restored.wary;
+  restored.calm();assert !restored.wary&&restored.strikes==0;
+  trust.calm();
+  assert !trust.scare(moment+320000,1000);trust.calm();
+  assert !trust.scare(moment+321000,1000)&&trust.strikes==1;
   java.util.Random rng=new java.util.Random(572);
   int older=-1,last=-1;
   int[] count=new int[3];
@@ -63,3 +85,4 @@ public class RulesTest {
   System.out.println("Six-hour hunger, two-hour feeding lock, recovery, random log/cactus/rabbit, jumps, speed and movement tests passed");
  }
 }
+
